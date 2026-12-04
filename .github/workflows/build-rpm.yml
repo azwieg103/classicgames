@@ -150,22 +150,30 @@ jobs:
       - name: Test and package
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           python -m pip install --upgrade pip
           python -m pip install pygame pyinstaller
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:SDL_VIDEODRIVER = "dummy"
           $env:SDL_AUDIODRIVER = "dummy"
           $env:PYTHONPATH = "src"
           python -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $icon = (Resolve-Path "assets/zwiegnet/classicgames.ico").Path
           python -m PyInstaller --noconfirm --onefile --windowed --name classicgames `
-            --distpath dist/win --workpath build/classicgames --specpath build `
+            --distpath dist/win --workpath build/classicgames --specpath build/spec `
             --paths src --collect-submodules classicgames --collect-all pygame `
-            --icon assets/zwiegnet/classicgames.ico `
+            --exclude-module pygame.tests --exclude-module pygame.examples `
+            --icon $icon `
             packaging/windows/classicgames_entry.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m PyInstaller --noconfirm --onefile --windowed --name oz `
-            --distpath dist/win --workpath build/oz --specpath build `
+            --distpath dist/win --workpath build/oz --specpath build/spec `
             --paths src --collect-submodules classicgames --collect-all pygame `
-            --icon assets/zwiegnet/classicgames.ico `
+            --exclude-module pygame.tests --exclude-module pygame.examples `
+            --icon $icon `
             packaging/windows/oz_entry.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path dist/package | Out-Null
           Copy-Item dist/win/classicgames.exe, dist/win/oz.exe, README.md, LICENSE dist/package/
           $version = (Get-Content VERSION -Raw).Trim()

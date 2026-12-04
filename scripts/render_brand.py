@@ -26,6 +26,36 @@ def _png_bytes(surface: pygame.Surface) -> bytes:
         return handle.read()
 
 
+def _dib32(surface: pygame.Surface) -> bytes:
+    """Uncompressed 32-bit DIB, the icon form Windows and PyInstaller accept."""
+    width, height = surface.get_size()
+    rows = []
+    for y in range(height - 1, -1, -1):
+        row = bytearray()
+        for x in range(width):
+            red, green, blue, alpha = surface.get_at((x, y))
+            row += bytes((blue, green, red, alpha))
+        rows.append(bytes(row))
+    xor = b"".join(rows)
+    mask_stride = ((width + 31) // 32) * 4
+    and_mask = b"\x00" * (mask_stride * height)
+    header = struct.pack(
+        "<IiiHHIIiiII",
+        40,
+        width,
+        height * 2,
+        1,
+        32,
+        0,
+        len(xor) + len(and_mask),
+        0,
+        0,
+        0,
+        0,
+    )
+    return header + xor + and_mask
+
+
 def write_ico(path: str, images: list[tuple[int, bytes]]) -> None:
     count = len(images)
     header = struct.pack("<HHH", 0, 1, count)
@@ -65,7 +95,7 @@ def main() -> None:
         frame.fill((*BG, 255))
         pad = max(1, size // 16)
         draw_mark(frame, pygame.Rect(pad, size // 6, size - 2 * pad, size // 2 + size // 8))
-        images.append((size, _png_bytes(frame)))
+        images.append((size, _dib32(frame)))
     write_ico(os.path.join(out, "classicgames.ico"), images)
     print(out)
 
