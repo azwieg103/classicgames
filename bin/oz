@@ -1,0 +1,5 @@
+#!/bin/sh
+# Run the reading game from a source checkout.
+ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m classicgames oz "$@"

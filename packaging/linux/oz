@@ -1,0 +1,4 @@
+#!/bin/sh
+# Start Zwiegnet Reading Adventures: Oz. Installed as /usr/bin/oz.
+export PYTHONPATH=/usr/share/classicgames${PYTHONPATH:+:$PYTHONPATH}
+exec python3 -m classicgames oz "$@"

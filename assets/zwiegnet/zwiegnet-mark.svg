@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 140" role="img" aria-labelledby="title desc">
+  <title id="title">Zwiegnet</title>
+  <desc id="desc">Original vector redraw of the Zwiegnet arch mark: four concentric open arches.</desc>
+  <g fill="none" stroke-linecap="butt">
+    <path d="M24 124 A96 96 0 0 1 216 124" stroke="#111111" stroke-width="18"/>
+    <path d="M48 124 A72 72 0 0 1 192 124" stroke="#00c44e" stroke-width="16"/>
+    <path d="M72 124 A48 48 0 0 1 168 124" stroke="#111111" stroke-width="14"/>
+    <path d="M96 124 A24 24 0 0 1 144 124" stroke="#00c44e" stroke-width="13"/>
+  </g>
+</svg>

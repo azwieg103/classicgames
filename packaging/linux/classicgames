@@ -1,0 +1,4 @@
+#!/bin/sh
+# Zwiegnet Classic Games launcher. Installed by the Enterprise Linux RPM.
+export PYTHONPATH=/usr/share/classicgames${PYTHONPATH:+:$PYTHONPATH}
+exec python3 -m classicgames "$@"

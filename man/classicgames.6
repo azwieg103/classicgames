@@ -1,0 +1,160 @@
+.TH CLASSICGAMES 6 "December 2026" "classicgames 1.0.0" "Games"
+.SH NAME
+classicgames, oz \- Zwiegnet classic desktop games
+.SH SYNOPSIS
+.B classicgames
+.RI [ game ]
+.br
+.B oz
+.SH DESCRIPTION
+.B classicgames
+opens a Zwiegnet launcher for six original games. Pass a game id to skip
+the launcher. The separate
+.B oz
+command starts the reading game directly, in the spirit of the old
+.I cd \\oz
+then
+.I oz
+DOS start.
+.PP
+These are original re-creations. They do not include Microsoft, MECC,
+Davidson, or MGM assets. Card faces, tiles, the pinball table, puzzles,
+and story prompts are drawn and written for this package. The Zwiegnet
+arch mark is a vector redraw.
+.PP
+Game ids:
+.B pinball ,
+.B minesweeper ,
+.B solitaire ,
+.B rodent ,
+.B oz ,
+.B westward .
+.SH CADET PINBALL
+A space-cadet style table named Cadet Pinball. The ball, flippers,
+bumpers, CADET drop targets, launch lane, and plunger are an original
+layout. Dropping every letter logs a mission and doubles scoring for a
+short time. Three balls. Ranks run from Cadet to Captain.
+.TP
+.B Left / A
+Port flipper.
+.TP
+.B Right / D
+Starboard flipper.
+.TP
+.B Space
+Hold to charge the plunger, release to launch. A drained ball that
+returns to the lane can be launched again.
+.TP
+.B R
+Reset the table.
+.SH MINESWEEPER
+Beginner is 9 by 9 with 10 mines, intermediate is 16 by 16 with 40, and
+expert is 30 by 16 with 99. The first reveal is never a mine. Left click
+or Space reveals. Right click or F cycles flag, question mark, and clear.
+The counter is mines minus flags. The timer starts on the first reveal.
+Middle click chords a revealed number when the flag count matches it.
+Keys 1, 2, and 3 select the field size. F2 deals again.
+.SH SOLITAIRE
+Klondike. Build the tableau down in alternating colors. Foundations build
+up from ace to king in suit. Empty columns take a king. Draw 1 or draw 3
+from the stock. Drag a face-up run onto a legal pile. Double-click or
+right-click sends a card to a foundation when the move is legal.
+.PP
+Score: 10 points onto a foundation, 5 from the waste onto the tableau, 5
+for turning a tableau card face up, minus 15 from a foundation back to the
+tableau. Recycling the waste costs 100 in draw 1 or 20 in draw 3, and the
+score does not go below zero. Clearing the tableau adds 500. A win tosses
+the cards.
+.SH RODENT'S REVENGE
+An original cat-and-block puzzle. Arrow keys move the mouse. The mouse
+pushes one block or a ball of yarn into an empty square. A cat with no
+open side becomes cheese. Eat the cheese to finish the pantry. Yarn
+tangles a cat that steps on it. A trap costs a life unless a block is
+pushed onto it first. R restarts the pantry. Space continues after a clear.
+.SH ZWIEGNET READING ADVENTURES: OZ
+An original reading game in the style of Davidson's 1993 DOS program
+.IR "Reading Adventures in Oz" .
+Dorothy and her friends cross Oz collecting words. The Wizard has promised
+a wish if the word bag is filled. Each play shuffles scenes. The player
+chooses a reading level and one of four companions (Dorothy, the Scarecrow,
+the Tin Woodman, or the Cowardly Lion). The companion carries the bag and
+gives the hint.
+.PP
+On a scene, an assignment asks for a word: a beginning letter, a picture
+word, a rhyme, a group, a sound pattern, a synonym, an opposite, an
+association, or an inference from a sentence. Click a picture. The picture
+makes a word. Move that word into the bag. Some screens instead show a
+short situation and three words; pick the word that solves it.
+.PP
+Levels:
+.TP
+.B Pre-reader
+Letters, picture words, rhymes, and groups. Six words.
+.TP
+.B Early reader
+Sounds, word families, synonyms, and associations. Eight words.
+.TP
+.B Advanced reader
+Synonyms, opposites, inference, and short reading. Ten words.
+.PP
+The sentences follow L. Frank Baum's 1900
+.I The Wonderful Wizard of Oz ,
+which is in the public domain. They are newly written for this game.
+Silver shoes are the book's shoes. The 1939 film's ruby slippers and
+likenesses are not used, and the 1993 program's pictures and wording are
+not copied.
+.PP
+Start it with
+.B oz
+or
+.BR "classicgames oz" .
+The title screen shows the DOS prompt
+.BR C:\eOZ> .
+.SH WESTWARD TRAIL
+An original 1840s wagon journey from Independence to the Willamette
+Valley. It is not The Oregon Trail and does not use that name. Choose a
+leader and a stake: merchant, wagonwright, or homesteader. Buy oxen,
+food, clothing, ammunition, spare wheels, axles, tongues, and medicine.
+On the road set pace (steady, strenuous, grueling) and rations (meager,
+filling, generous), then travel, rest, hunt, or trade.
+.PP
+Rivers offer a ford, a caulked float, a wait, or a ferry where one is
+running. Hunting is a short shot at hare, deer, and grouse. Illness,
+broken wheels, lame oxen, and storms are part of the day. The score at
+the valley counts the people still walking, food, oxen, days on the
+road, and the starting stake.
+.SH OPTIONS
+.TP
+.B \-h, \-\-help
+Print usage.
+.TP
+.B \-V, \-\-version
+Print the version.
+.SH FILES
+.TP
+.I /usr/bin/classicgames
+Launcher.
+.TP
+.I /usr/bin/oz
+Reading game.
+.TP
+.I /usr/share/classicgames
+Python package.
+.TP
+.I /usr/share/applications/classicgames.desktop
+Desktop entry.
+.SH INSTALL
+On Enterprise Linux 10, enable EPEL and CRB, then install the noarch RPM
+from the GitHub release. The package requires
+.B python3-pygame
+and DejaVu fonts. A Windows zip from the same release contains
+.B classicgames.exe
+and
+.BR oz.exe .
+.SH AUTHOR
+Zwiegnet.
+.SH SEE ALSO
+The project README in the source tree.
+.SH LICENSE
+GNU General Public License version 3 or later (GPL-3.0-or-later).
+There is no warranty.

@@ -1,0 +1,580 @@
+"""Klondike solitaire with draw 1 or draw 3, drag and drop, and scoring.
+
+Art for the cards is drawn in code: original pips, ranks, and a Zwiegnet
+arch on the card back. Scoring follows a published-style standard count
+documented in the manual page, not a copied points table from a vendor.
+"""
+
+from __future__ import annotations
+
+import random
+
+import pygame
+
+from ..theme import (
+    BG,
+    BG_CODE,
+    BORDER,
+    CHROME_H,
+    CREAM,
+    GOLD,
+    HEIGHT,
+    INK,
+    MARK_GREEN,
+    MUTED,
+    PRIMARY,
+    RED_SUIT,
+    TEXT,
+    WIDTH,
+    Button,
+    draw_chrome,
+    font,
+)
+
+SUITS = ("spades", "hearts", "diamonds", "clubs")
+RANKS = ("", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K")
+RED = {"hearts", "diamonds"}
+
+CW, CH = 86, 120
+
+
+def is_red(suit: str) -> bool:
+    return suit in RED
+
+
+def can_stack_tableau(moving_rank, moving_suit, dest_rank, dest_suit) -> bool:
+    return moving_rank == dest_rank - 1 and is_red(moving_suit) != is_red(dest_suit)
+
+
+def can_stack_foundation(rank, suit, pile) -> bool:
+    if not pile:
+        return rank == 1
+    top = pile[-1]
+    return suit == top[1] and rank == top[0] + 1
+
+
+class Solitaire:
+    name = "solitaire"
+
+    def __init__(self):
+        self.draw_n = 1
+        self.buttons = [
+            Button((24, HEIGHT - 52, 140, 36), "Draw 1", key=pygame.K_1),
+            Button((176, HEIGHT - 52, 140, 36), "Draw 3", key=pygame.K_3),
+            Button((WIDTH - 160, HEIGHT - 52, 136, 36), "New (F2)", key=pygame.K_F2),
+        ]
+        self.win_bits = []
+        self.deal(seed=None)
+
+    def deal(self, seed=None, draw_n=None) -> None:
+        if draw_n in (1, 3):
+            self.draw_n = draw_n
+        deck = [(rank, suit) for suit in SUITS for rank in range(1, 14)]
+        self.rng = random.Random(seed)
+        self.rng.shuffle(deck)
+        self.tableau = []
+        for i in range(7):
+            pile = []
+            for j in range(i + 1):
+                rank, suit = deck.pop()
+                pile.append({"rank": rank, "suit": suit, "up": j == i})
+            self.tableau.append(pile)
+        self.stock = [{"rank": r, "suit": s, "up": False} for r, s in deck]
+        self.waste = []
+        self.foundations = [[] for _ in range(4)]
+        self.score = 0
+        self.moves = 0
+        self.recycles = 0
+        self.won = False
+        self.drag = None
+        self.win_bits = []
+        self._layout()
+
+    def _layout(self) -> None:
+        self.positions = {}
+        self.stock_rect = pygame.Rect(36, CHROME_H + 16, CW, CH)
+        self.waste_rect = pygame.Rect(36 + CW + 28, CHROME_H + 16, CW, CH)
+        self.found_rects = []
+        x = WIDTH - 36 - 4 * CW - 3 * 16
+        for i in range(4):
+            self.found_rects.append(pygame.Rect(x + i * (CW + 16), CHROME_H + 16, CW, CH))
+        total = 7 * CW + 6 * 14
+        left = (WIDTH - total) // 2
+        self.tab_x = [left + i * (CW + 14) for i in range(7)]
+        self.tab_y = CHROME_H + 16 + CH + 28
+
+    def _add_score(self, delta: int) -> None:
+        self.score = max(0, self.score + delta)
+
+    def _card_y(self, pile, index) -> int:
+        y = self.tab_y
+        for i in range(index):
+            y += 22 if pile[i]["up"] else 14
+        return y
+
+    def _pile_rects(self, index):
+        pile = self.tableau[index]
+        rects = []
+        for i, card in enumerate(pile):
+            rects.append(pygame.Rect(self.tab_x[index], self._card_y(pile, i), CW, CH))
+        return rects
+
+    def _waste_draw_rect(self):
+        if not self.waste:
+            return None
+        shift = 34 if self.draw_n == 3 else 0
+        shown = self.waste[-3:] if self.draw_n == 3 else self.waste[-1:]
+        rects = []
+        base = self.waste_rect.x
+        for i in range(len(shown)):
+            rects.append(pygame.Rect(base + i * shift, self.waste_rect.y, CW, CH))
+        return rects
+
+    def _hit_stock(self, pos) -> bool:
+        return self.stock_rect.collidepoint(pos)
+
+    def draw_cards(self) -> None:
+        if self.won:
+            return
+        if not self.stock:
+            if not self.waste:
+                return
+            self.stock = [{"rank": c["rank"], "suit": c["suit"], "up": False} for c in reversed(self.waste)]
+            self.waste = []
+            self.recycles += 1
+            self._add_score(-100 if self.draw_n == 1 else -20)
+            self.moves += 1
+            return
+        n = min(self.draw_n, len(self.stock))
+        for _ in range(n):
+            card = self.stock.pop()
+            card["up"] = True
+            self.waste.append(card)
+        self.moves += 1
+
+    def _sequence_ok(self, cards) -> bool:
+        for a, b in zip(cards, cards[1:]):
+            if not can_stack_tableau(b["rank"], b["suit"], a["rank"], a["suit"]):
+                return False
+        return True
+
+    def _drop_tableau(self, cards, dest) -> bool:
+        pile = self.tableau[dest]
+        head = cards[0]
+        if pile:
+            top = pile[-1]
+            if not top["up"]:
+                return False
+            if not can_stack_tableau(head["rank"], head["suit"], top["rank"], top["suit"]):
+                return False
+        elif head["rank"] != 13:
+            return False
+        pile.extend(cards)
+        return True
+
+    def _drop_foundation(self, cards, dest) -> bool:
+        if len(cards) != 1:
+            return False
+        card = cards[0]
+        if not can_stack_foundation(card["rank"], card["suit"], self.foundations[dest]):
+            return False
+        self.foundations[dest].append((card["rank"], card["suit"]))
+        return True
+
+    def _take_from(self, source, index):
+        kind, idx = source
+        if kind == "waste":
+            if not self.waste or index != len(self.waste) - 1:
+                return None
+            return [self.waste.pop()]
+        if kind == "foundation":
+            pile = self.foundations[idx]
+            if not pile:
+                return None
+            rank, suit = pile.pop()
+            return [{"rank": rank, "suit": suit, "up": True}]
+        pile = self.tableau[idx]
+        if index < 0 or index >= len(pile) or not pile[index]["up"]:
+            return None
+        cards = pile[index:]
+        if not self._sequence_ok(cards):
+            return None
+        del pile[index:]
+        return cards
+
+    def _restore(self, source, cards) -> None:
+        kind, idx = source
+        if kind == "waste":
+            self.waste.extend(cards)
+        elif kind == "foundation":
+            for card in cards:
+                self.foundations[idx].append((card["rank"], card["suit"]))
+        else:
+            self.tableau[idx].extend(cards)
+
+    def _score_move(self, source, dest_kind) -> None:
+        skind = source[0]
+        if dest_kind == "foundation" and skind != "foundation":
+            self._add_score(10)
+        elif dest_kind == "tableau" and skind == "waste":
+            self._add_score(5)
+        elif dest_kind == "tableau" and skind == "foundation":
+            self._add_score(-15)
+
+    def _flip_top(self, tableau_index) -> None:
+        pile = self.tableau[tableau_index]
+        if pile and not pile[-1]["up"]:
+            pile[-1]["up"] = True
+            self._add_score(5)
+
+    def _check_win(self) -> None:
+        if sum(len(p) for p in self.foundations) == 52:
+            self.won = True
+            self._add_score(500)
+            self._start_win()
+
+    def try_move(self, source, index, dest) -> bool:
+        """Move cards. dest is ('tableau', i), ('foundation', i), or None."""
+        if dest is None or dest == source:
+            return False
+        cards = self._take_from(source, index)
+        if not cards:
+            return False
+        dest_kind, di = dest
+        if dest_kind == "tableau":
+            ok = self._drop_tableau(cards, di)
+        elif dest_kind == "foundation":
+            ok = self._drop_foundation(cards, di)
+        else:
+            ok = False
+        if not ok:
+            self._restore(source, cards)
+            return False
+        if source[0] == "tableau":
+            self._flip_top(source[1])
+        self._score_move(source, dest_kind)
+        self.moves += 1
+        self._check_win()
+        return True
+
+    def auto_foundation(self, source, index) -> bool:
+        cards_peek = None
+        if source[0] == "waste" and self.waste:
+            cards_peek = self.waste[-1]
+        elif source[0] == "tableau":
+            pile = self.tableau[source[1]]
+            if 0 <= index < len(pile):
+                cards_peek = pile[index]
+                if index != len(pile) - 1:
+                    return False
+        if not cards_peek:
+            return False
+        for i in range(4):
+            if can_stack_foundation(cards_peek["rank"], cards_peek["suit"], self.foundations[i]):
+                return self.try_move(source, index, ("foundation", i))
+        return False
+
+    def _locate(self, pos):
+        if self._hit_stock(pos) and not self.drag:
+            return ("stock", 0, 0)
+        wrects = self._waste_draw_rect() or []
+        if wrects and wrects[-1].collidepoint(pos):
+            return ("waste", 0, len(self.waste) - 1)
+        for i, rect in enumerate(self.found_rects):
+            if rect.collidepoint(pos) and self.foundations[i]:
+                return ("foundation", i, 0)
+        # Tableau top-down so the nearest card wins.
+        for i in range(7):
+            rects = self._pile_rects(i)
+            for index in range(len(rects) - 1, -1, -1):
+                if rects[index].collidepoint(pos):
+                    return ("tableau", i, index)
+            # Empty column hit area
+            empty = pygame.Rect(self.tab_x[i], self.tab_y, CW, CH)
+            if not self.tableau[i] and empty.collidepoint(pos):
+                return ("tableau", i, 0)
+        for i, rect in enumerate(self.found_rects):
+            if rect.collidepoint(pos):
+                return ("foundation", i, 0)
+        for i in range(7):
+            column = pygame.Rect(self.tab_x[i], self.tab_y, CW, HEIGHT - self.tab_y - 70)
+            if column.collidepoint(pos):
+                return ("tableau", i, max(0, len(self.tableau[i]) - 1))
+        return None
+
+    def _start_drag(self, pos, source, index) -> None:
+        kind, idx = source
+        if kind == "waste":
+            if not self.waste:
+                return
+            cards = [self.waste[-1]]
+        elif kind == "foundation":
+            if not self.foundations[idx]:
+                return
+            rank, suit = self.foundations[idx][-1]
+            cards = [{"rank": rank, "suit": suit, "up": True}]
+        else:
+            pile = self.tableau[idx]
+            if not pile or index >= len(pile) or not pile[index]["up"]:
+                return
+            cards = pile[index:]
+            if not self._sequence_ok(cards):
+                return
+        self.drag = {
+            "source": source,
+            "index": index if kind == "tableau" else (len(self.waste) - 1 if kind == "waste" else 0),
+            "cards": cards,
+            "offset": (pos[0] - (self._origin_rect(source, index).x if kind == "tableau" else pos[0]), 0),
+            "pos": pos,
+        }
+        # Keep cards in place until drop; drag stores a preview copy.
+        # offset: mouse relative to card top-left
+        rect = self._origin_rect(source, self.drag["index"])
+        self.drag["offset"] = (pos[0] - rect.x, pos[1] - rect.y)
+
+    def _origin_rect(self, source, index):
+        kind, idx = source
+        if kind == "waste":
+            rects = self._waste_draw_rect() or [self.waste_rect]
+            return rects[-1]
+        if kind == "foundation":
+            return self.found_rects[idx]
+        rects = self._pile_rects(idx)
+        if not rects:
+            return pygame.Rect(self.tab_x[idx], self.tab_y, CW, CH)
+        return rects[min(index, len(rects) - 1)]
+
+    def handle(self, event):
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            return "back"
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_d:
+            self.deal(draw_n=1 if self.draw_n == 3 else 3)
+            return None
+        for button in self.buttons:
+            if button.handle(event):
+                if button.label.startswith("Draw 1"):
+                    self.deal(draw_n=1)
+                elif button.label.startswith("Draw 3"):
+                    self.deal(draw_n=3)
+                else:
+                    self.deal(draw_n=self.draw_n)
+                return None
+        if self.won:
+            return None
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            now = pygame.time.get_ticks()
+            hit = self._locate(event.pos)
+            if hit and hit[0] == "stock":
+                self.draw_cards()
+                self._last_click = None
+                return None
+            if hit and hit[0] in ("waste", "tableau", "foundation"):
+                source = (hit[0], hit[1])
+                index = hit[2]
+                prev = getattr(self, "_last_click", None)
+                if prev and now - prev[0] < 400 and prev[1] == (source, index):
+                    self.auto_foundation(source, index)
+                    self._last_click = None
+                    self.drag = None
+                    return None
+                self._last_click = (now, (source, index))
+                self._start_drag(event.pos, source, index)
+        elif event.type == pygame.MOUSEMOTION and self.drag:
+            self.drag["pos"] = event.pos
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and self.drag:
+            dest_hit = self._locate(event.pos)
+            source = self.drag["source"]
+            index = self.drag["index"]
+            self.drag = None
+            if dest_hit and dest_hit[0] in ("tableau", "foundation"):
+                # Dropping back on the same tableau card is not a move.
+                dest = (dest_hit[0], dest_hit[1])
+                if dest != source:
+                    self.try_move(source, index, dest)
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
+            hit = self._locate(event.pos)
+            if hit and hit[0] in ("waste", "tableau"):
+                self.auto_foundation((hit[0], hit[1]), hit[2])
+        return None
+
+    def update(self, dt):
+        if not self.won:
+            return
+        for bit in self.win_bits:
+            bit["vy"] += 900 * dt
+            bit["x"] += bit["vx"] * dt
+            bit["y"] += bit["vy"] * dt
+            if bit["y"] > HEIGHT - 80:
+                bit["y"] = HEIGHT - 80
+                bit["vy"] *= -0.72
+                bit["vx"] *= 0.98
+        if self.win_bits and len(self.win_bits) < 52 and random.random() < 0.4:
+            self._spawn_win_card()
+
+    def _start_win(self) -> None:
+        self.win_bits = []
+        for _ in range(8):
+            self._spawn_win_card()
+
+    def _spawn_win_card(self) -> None:
+        suit = SUITS[len(self.win_bits) % 4]
+        rank = (len(self.win_bits) % 13) + 1
+        self.win_bits.append(
+            {
+                "rank": rank,
+                "suit": suit,
+                "x": random.randrange(80, WIDTH - 120),
+                "y": CHROME_H + 20,
+                "vx": random.uniform(-180, 180),
+                "vy": random.uniform(-80, 40),
+            }
+        )
+
+    def prepare_demo(self) -> None:
+        self.deal(seed=4, draw_n=3)
+        self.draw_cards()
+        # Play a legal waste-to-tableau or foundation move when one exists so
+        # the screenshot is a game in progress, not only a fresh deal.
+        if self.waste:
+            card = self.waste[-1]
+            for i, pile in enumerate(self.tableau):
+                if not pile and card["rank"] == 13:
+                    self.try_move(("waste", 0), len(self.waste) - 1, ("tableau", i))
+                    return
+                if pile and pile[-1]["up"] and can_stack_tableau(card["rank"], card["suit"], pile[-1]["rank"], pile[-1]["suit"]):
+                    self.try_move(("waste", 0), len(self.waste) - 1, ("tableau", i))
+                    return
+            for i in range(4):
+                if can_stack_foundation(card["rank"], card["suit"], self.foundations[i]):
+                    self.try_move(("waste", 0), len(self.waste) - 1, ("foundation", i))
+                    return
+
+    def draw_icon(self, surf, rect) -> None:
+        rect = pygame.Rect(rect)
+        pygame.draw.rect(surf, (18, 78, 48), rect, border_radius=8)
+        back = pygame.Rect(rect.centerx - 28, rect.y + 28, 36, 50)
+        front = back.move(22, 16)
+        self._draw_back(surf, back)
+        self._draw_face(surf, front, 1, "hearts", mini=True)
+
+    def _draw_back(self, surf, rect) -> None:
+        pygame.draw.rect(surf, (8, 70, 58), rect, border_radius=6)
+        pygame.draw.rect(surf, PRIMARY, rect, 2, border_radius=6)
+        from ..logo import draw_mark
+
+        mark = pygame.Surface((rect.w - 16, rect.h // 2), pygame.SRCALPHA)
+        draw_mark(mark, mark.get_rect(), ink=(6, 40, 34), green=MARK_GREEN)
+        surf.blit(mark, (rect.x + 8, rect.y + rect.h // 4))
+
+    def _draw_pip(self, surf, suit, center, scale) -> None:
+        color = RED_SUIT if is_red(suit) else INK
+        x, y = center
+        s = scale
+        if suit == "hearts":
+            pygame.draw.circle(surf, color, (int(x - s * 0.35), int(y - s * 0.15)), int(s * 0.38))
+            pygame.draw.circle(surf, color, (int(x + s * 0.35), int(y - s * 0.15)), int(s * 0.38))
+            pygame.draw.polygon(
+                surf,
+                color,
+                [(x - s * 0.72, y - s * 0.05), (x + s * 0.72, y - s * 0.05), (x, y + s * 0.85)],
+            )
+        elif suit == "diamonds":
+            pygame.draw.polygon(
+                surf,
+                color,
+                [(x, y - s), (x + s * 0.62, y), (x, y + s), (x - s * 0.62, y)],
+            )
+        elif suit == "spades":
+            pygame.draw.circle(surf, color, (int(x - s * 0.32), int(y + s * 0.15)), int(s * 0.36))
+            pygame.draw.circle(surf, color, (int(x + s * 0.32), int(y + s * 0.15)), int(s * 0.36))
+            pygame.draw.polygon(surf, color, [(x, y - s * 0.95), (x - s * 0.55, y + s * 0.2), (x + s * 0.55, y + s * 0.2)])
+            pygame.draw.polygon(surf, color, [(x - s * 0.16, y + s * 0.2), (x + s * 0.16, y + s * 0.2), (x, y + s)])
+        else:
+            pygame.draw.circle(surf, color, (int(x), int(y - s * 0.28)), int(s * 0.28))
+            pygame.draw.circle(surf, color, (int(x - s * 0.32), int(y + s * 0.12)), int(s * 0.26))
+            pygame.draw.circle(surf, color, (int(x + s * 0.32), int(y + s * 0.12)), int(s * 0.26))
+            pygame.draw.polygon(surf, color, [(x - s * 0.12, y + s * 0.15), (x + s * 0.12, y + s * 0.15), (x, y + s * 0.85)])
+
+    def _draw_face(self, surf, rect, rank, suit, mini=False) -> None:
+        pygame.draw.rect(surf, CREAM, rect, border_radius=6)
+        pygame.draw.rect(surf, (210, 200, 180), rect, 1, border_radius=6)
+        color = RED_SUIT if is_red(suit) else INK
+        size = 12 if mini else 20
+        label = font(size, bold=True).render(RANKS[rank], True, color)
+        surf.blit(label, (rect.x + 5, rect.y + 3))
+        self._draw_pip(surf, suit, (rect.centerx, rect.centery + (2 if mini else 8)), 8 if mini else 16)
+        if not mini:
+            corner = font(14, bold=True).render(RANKS[rank], True, color)
+            surf.blit(corner, (rect.right - corner.get_width() - 6, rect.bottom - corner.get_height() - 4))
+
+    def _draw_card(self, surf, rect, card) -> None:
+        if card["up"]:
+            self._draw_face(surf, rect, card["rank"], card["suit"])
+        else:
+            self._draw_back(surf, rect)
+
+    def draw(self, surf) -> None:
+        surf.fill((14, 92, 58))
+        draw_chrome(surf, "Solitaire", "Drag cards   Double-click to build   D redeals   Esc menu")
+        # Stock
+        if self.stock:
+            self._draw_back(surf, self.stock_rect)
+            n = font(14, bold=True).render(str(len(self.stock)), True, PRIMARY)
+            surf.blit(n, (self.stock_rect.x + 6, self.stock_rect.bottom - 20))
+        else:
+            pygame.draw.rect(surf, (10, 60, 40), self.stock_rect, 2, border_radius=6)
+            hint = font(14).render("Recycle" if self.waste else "Empty", True, CREAM)
+            surf.blit(hint, hint.get_rect(center=self.stock_rect.center))
+        if not self.waste:
+            pygame.draw.rect(surf, (10, 60, 40), self.waste_rect, 2, border_radius=6)
+        else:
+            rects = self._waste_draw_rect()
+            shown = self.waste[-len(rects):]
+            skip = set()
+            if self.drag and self.drag["source"][0] == "waste":
+                skip.add(id(shown[-1]))
+            for card, rect in zip(shown, rects):
+                if id(card) in skip:
+                    continue
+                self._draw_card(surf, rect, card)
+        for i, rect in enumerate(self.found_rects):
+            pygame.draw.rect(surf, (10, 70, 48), rect, border_radius=6)
+            pygame.draw.rect(surf, (180, 220, 190), rect, 1, border_radius=6)
+            if self.foundations[i]:
+                rank, suit = self.foundations[i][-1]
+                if not (self.drag and self.drag["source"] == ("foundation", i)):
+                    self._draw_face(surf, rect, rank, suit)
+            else:
+                self._draw_pip(surf, SUITS[i], rect.center, 10)
+        dragging_from = None
+        if self.drag and self.drag["source"][0] == "tableau":
+            dragging_from = (self.drag["source"][1], self.drag["index"])
+        for i, pile in enumerate(self.tableau):
+            rects = self._pile_rects(i)
+            if not pile:
+                empty = pygame.Rect(self.tab_x[i], self.tab_y, CW, CH)
+                pygame.draw.rect(surf, (10, 70, 48), empty, 1, border_radius=6)
+            for index, (card, rect) in enumerate(zip(pile, rects)):
+                if dragging_from and dragging_from[0] == i and index >= dragging_from[1]:
+                    continue
+                self._draw_card(surf, rect, card)
+        if self.drag:
+            ox, oy = self.drag["offset"]
+            x = self.drag["pos"][0] - ox
+            y = self.drag["pos"][1] - oy
+            for n, card in enumerate(self.drag["cards"]):
+                self._draw_card(surf, pygame.Rect(x, y + n * 22, CW, CH), card)
+        for bit in self.win_bits:
+            self._draw_face(surf, pygame.Rect(bit["x"], bit["y"], CW, CH), bit["rank"], bit["suit"])
+        panel = font(20, bold=True).render(f"Score {self.score}", True, CREAM)
+        moves = font(18).render(f"Moves {self.moves}    Draw {self.draw_n}", True, (220, 245, 230))
+        surf.blit(panel, (340, HEIGHT - 48))
+        surf.blit(moves, (500, HEIGHT - 46))
+        for button in self.buttons:
+            hot = (button.label.startswith("Draw 1") and self.draw_n == 1) or (
+                button.label.startswith("Draw 3") and self.draw_n == 3
+            )
+            button.draw(surf, accent=hot)
+        if self.won:
+            banner = font(36, bold=True).render("The tableau is clear", True, GOLD)
+            surf.blit(banner, banner.get_rect(center=(WIDTH // 2, CHROME_H + CH + 8)))

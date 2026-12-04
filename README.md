@@ -1,0 +1,102 @@
+# Zwiegnet Classic Games
+
+Original re-creations of six desktop games, themed for [Zwiegnet](https://zwiegnet.com/). One version ships a Windows zip and an AlmaLinux 10 RPM.
+
+![Zwiegnet](assets/zwiegnet/zwiegnet-lockup.png)
+
+The arch mark in `assets/zwiegnet/` is a vector redraw of the Zwiegnet mark. It is not a copy of the bitmap on zwiegnet.com. Game sprites, cards, tiles, and the pinball table are drawn in code.
+
+| Game | What it is |
+| --- | --- |
+| Cadet Pinball | Space-cadet style table with flippers, bumpers, and a plunger |
+| Minesweeper | Beginner, intermediate, and expert, with flags, a timer, and a counter |
+| Solitaire | Klondike, draw 1 or draw 3, drag and drop, scoring, win animation |
+| Rodent's Revenge | Push blocks, trap cats, collect cheese, yarn, and traps |
+| Zwiegnet Reading Adventures: Oz | DOS-style reading game. `oz` starts it |
+| Westward Trail | 1840s wagon journey with a store, pace, rations, rivers, hunting, and a score |
+
+These games are not affiliated with Microsoft, MECC, Davidson & Associates, or MGM. They do not include those publishers' art or binaries. The Oz game follows the public-domain 1900 book by L. Frank Baum (silver shoes, not ruby slippers) and the *structure* of the 1993 reading game: a word bag, shuffled scenes, three reading levels, four companions, and three-word choices. Westward Trail is not The Oregon Trail.
+
+## Screenshots
+
+### Cadet Pinball
+
+![Cadet Pinball](docs/screenshots/pinball.png)
+
+### Minesweeper
+
+![Minesweeper](docs/screenshots/minesweeper.png)
+
+### Solitaire
+
+![Solitaire](docs/screenshots/solitaire.png)
+
+### Rodent's Revenge
+
+![Rodent's Revenge](docs/screenshots/rodent.png)
+
+### Zwiegnet Reading Adventures: Oz
+
+![Zwiegnet Reading Adventures: Oz](docs/screenshots/oz.png)
+
+### Westward Trail
+
+![Westward Trail](docs/screenshots/westward.png)
+
+## Play from source
+
+Python 3.9 or newer and pygame are required. DejaVu Sans is used when it is installed.
+
+```bash
+python3 -m pip install pygame
+PYTHONPATH=src python3 -m classicgames
+./bin/oz
+```
+
+`classicgames oz` and `./bin/oz` open the reading game directly.
+
+```bash
+make test
+```
+
+## Windows
+
+Each GitHub Release includes `classicgames-<version>-ZWIEGNET.N.el10-windows-x64.zip`. Unzip it and run `classicgames.exe`. `oz.exe` starts the reading game.
+
+## AlmaLinux 10 and Enterprise Linux 10
+
+The RPM is built in an AlmaLinux 10 container. It is noarch and depends on `python3-pygame` from EPEL. Enable EPEL and CRB, then install the release RPM:
+
+```bash
+sudo dnf install -y epel-release
+sudo crb enable
+sudo dnf install ./classicgames-1.0.0-ZWIEGNET.1.el10.noarch.rpm
+classicgames
+oz
+man classicgames
+```
+
+The release tag looks like `classicgames-1.0.0-ZWIEGNET.1.el10`. Later builds of the same version increment the ZWIEGNET number (`ZWIEGNET.2.el10`, and so on). The same release also carries the source RPM and the Windows zip.
+
+Vendor and packager are Zwiegnet. There is no warranty.
+
+### Build the RPM locally
+
+On AlmaLinux 10, with EPEL, CRB, `rpm-build`, `python3-pygame`, and `dejavu-sans-fonts` installed:
+
+```bash
+sudo dnf install -y epel-release dnf-plugins-core
+sudo crb enable
+sudo dnf install -y python3 python3-pygame rpm-build dejavu-sans-fonts
+RPM_RELEASE=ZWIEGNET.1.el10 bash scripts/build-rpm.sh
+```
+
+The RPM and source RPM are written to `dist/`.
+
+## Release automation
+
+A push to `main` runs `.github/workflows/build-rpm.yml`. One job builds and tests the RPM in `almalinux:10`. Another builds the Windows zip. When both succeed and the commit is still the tip of `main`, they are published together as a GitHub Release.
+
+## License
+
+GNU General Public License v3.0 or later. See [LICENSE](LICENSE).

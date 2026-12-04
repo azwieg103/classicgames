@@ -1,0 +1,303 @@
+name: Build and Publish AlmaLinux 10 RPM
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+# Serialize builds so rebuild numbers cannot race.
+concurrency:
+  group: classicgames-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rpm:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      is_current: ${{ steps.freshness.outputs.is_current }}
+      rpm_version: ${{ steps.meta.outputs.version }}
+    container:
+      image: almalinux:10
+    steps:
+      - name: Install build requirements
+        run: |
+          dnf -y install dnf-plugins-core epel-release
+          dnf config-manager --set-enabled crb
+          dnf -y install \
+            python3 python3-pygame \
+            rpm-build tar gzip findutils \
+            dejavu-sans-fonts git
+          dnf clean all
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Select next ZWIEGNET rebuild number
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import urllib.request
+
+          with open("VERSION", encoding="utf-8") as source:
+              rpm_version = source.read().strip()
+          if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", rpm_version):
+              raise SystemExit(f"Invalid VERSION {rpm_version!r}")
+          prefix = f"classicgames-{rpm_version}-ZWIEGNET."
+          token = os.environ["GH_TOKEN"]
+          maximum = 0
+          page = 1
+          while True:
+              url = f"https://api.github.com/repos/${{ github.repository }}/releases?per_page=100&page={page}"
+              request = urllib.request.Request(url, headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {token}",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              })
+              with urllib.request.urlopen(request) as response:
+                  releases = json.load(response)
+              if not releases:
+                  break
+              for release in releases:
+                  tag = release.get("tag_name", "")
+                  if tag.startswith(prefix):
+                      suffix = tag[len(prefix):]
+                      number = re.fullmatch(r"([1-9][0-9]*)(?:\.el10)?", suffix)
+                      if number:
+                          maximum = max(maximum, int(number.group(1)))
+              if len(releases) < 100:
+                  break
+              page += 1
+          rebuild = maximum + 1
+          value = f"ZWIEGNET.{rebuild}.el10"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"release={value}\n")
+          print(f"Version: {rpm_version}")
+          print(f"Selected RPM release: {rpm_version}-{value}")
+          PY
+
+      - name: Build and test RPM
+        run: |
+          chmod +x scripts/build-rpm.sh
+          ./scripts/build-rpm.sh
+        env:
+          RPM_RELEASE: ${{ steps.release.outputs.release }}
+
+      - name: Confirm this is still the latest main build
+        if: success()
+        id: freshness
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const ref = await github.rest.git.getRef({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: "heads/main"
+            });
+            const isCurrent = ref.data.object.sha === context.sha;
+            core.setOutput("is_current", String(isCurrent));
+            if (!isCurrent) core.info("Not publishing an RPM from an outdated build.");
+
+      - name: Determine RPM release metadata
+        if: steps.freshness.outputs.is_current == 'true'
+        id: meta
+        run: |
+          rpm_file=$(find dist -maxdepth 1 -type f -name 'classicgames-[0-9]*.el10.noarch.rpm' | head -n1)
+          test -n "$rpm_file"
+          version=$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$rpm_file")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          rpm -qp --qf 'RPM: %{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n' "$rpm_file"
+
+      - name: Upload RPM artifacts
+        if: success() && steps.freshness.outputs.is_current == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: classicgames-almalinux-10
+          path: dist/*.rpm
+          if-no-files-found: error
+          retention-days: 14
+
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    outputs:
+      is_current: ${{ steps.freshness.outputs.is_current }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test and package
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pygame pyinstaller
+          $env:SDL_VIDEODRIVER = "dummy"
+          $env:SDL_AUDIODRIVER = "dummy"
+          $env:PYTHONPATH = "src"
+          python -m unittest discover -s tests -v
+          python -m PyInstaller --noconfirm --onefile --windowed --name classicgames `
+            --distpath dist/win --workpath build/classicgames --specpath build `
+            --paths src --collect-submodules classicgames --collect-all pygame `
+            --icon assets/zwiegnet/classicgames.ico `
+            packaging/windows/classicgames_entry.py
+          python -m PyInstaller --noconfirm --onefile --windowed --name oz `
+            --distpath dist/win --workpath build/oz --specpath build `
+            --paths src --collect-submodules classicgames --collect-all pygame `
+            --icon assets/zwiegnet/classicgames.ico `
+            packaging/windows/oz_entry.py
+          New-Item -ItemType Directory -Force -Path dist/package | Out-Null
+          Copy-Item dist/win/classicgames.exe, dist/win/oz.exe, README.md, LICENSE dist/package/
+          $version = (Get-Content VERSION -Raw).Trim()
+          $zip = "dist/classicgames-$version-windows-x64.zip"
+          if (Test-Path $zip) { Remove-Item $zip }
+          Compress-Archive -Path dist/package/* -DestinationPath $zip
+          Get-Item $zip
+
+      - name: Select release name for the zip
+        id: names
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          $prefix = "classicgames-$version-ZWIEGNET."
+          $maximum = 0
+          $page = 1
+          while ($true) {
+            $headers = @{
+              Accept = "application/vnd.github+json"
+              Authorization = "Bearer $env:GH_TOKEN"
+              "X-GitHub-Api-Version" = "2022-11-28"
+            }
+            $url = "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100&page=$page"
+            $releases = Invoke-RestMethod -Headers $headers -Uri $url
+            if (-not $releases) { break }
+            foreach ($release in $releases) {
+              $tag = $release.tag_name
+              if ($tag.StartsWith($prefix)) {
+                $suffix = $tag.Substring($prefix.Length)
+                if ($suffix -match '^([1-9][0-9]*)(\.el10)?$') {
+                  $maximum = [Math]::Max($maximum, [int]$Matches[1])
+                }
+              }
+            }
+            if ($releases.Count -lt 100) { break }
+            $page++
+          }
+          $rebuild = $maximum + 1
+          $release = "ZWIEGNET.$rebuild.el10"
+          "release=$release" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $src = Get-ChildItem dist/classicgames-*-windows-x64.zip | Select-Object -First 1
+          $dest = "dist/classicgames-$version-$release-windows-x64.zip"
+          Move-Item $src.FullName $dest -Force
+          Write-Host "Windows package $dest"
+
+      - name: Confirm this is still the latest main build
+        if: success()
+        id: freshness
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const ref = await github.rest.git.getRef({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: "heads/main"
+            });
+            const isCurrent = ref.data.object.sha === context.sha;
+            core.setOutput("is_current", String(isCurrent));
+            if (!isCurrent) core.info("Not publishing a Windows package from an outdated build.");
+
+      - name: Upload Windows package
+        if: success() && steps.freshness.outputs.is_current == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: classicgames-windows-x64
+          path: dist/classicgames-*-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: [rpm, windows]
+    if: needs.rpm.outputs.is_current == 'true' && needs.windows.outputs.is_current == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download RPM artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: classicgames-almalinux-10
+          path: dist
+
+      - name: Download Windows package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: classicgames-windows-x64
+          path: dist
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          RPM_VERSION: ${{ needs.rpm.outputs.rpm_version }}
+        run: |
+          set -euo pipefail
+          version="$RPM_VERSION"
+          tag="classicgames-$version"
+          title="classicgames $version (Enterprise Linux 10 and Windows)"
+          notes=$(cat <<EOF
+          Zwiegnet Classic Games $version.
+
+          One release contains the AlmaLinux 10 / Enterprise Linux 10 noarch RPM, the source RPM, and the Windows x64 zip. The packages are intended for AlmaLinux 10, Red Hat Enterprise Linux 10, Oracle Linux 10, Rocky Linux 10, and CentOS Stream 10, plus 64-bit Windows.
+
+          The RPM version follows VERSION in this repository. The ZWIEGNET rebuild number increments for each published build of the same version. These packages are supplied as-is, with no warranty or support. The RPM is built in an AlmaLinux 10 container after the unit tests pass. On Enterprise Linux, enable EPEL and CRB so dnf can install python3-pygame:
+
+          \`\`\`
+          sudo dnf install -y epel-release
+          sudo crb enable
+          sudo dnf install ./classicgames-${version}.noarch.rpm
+          \`\`\`
+
+          The Windows zip contains classicgames.exe and oz.exe. oz starts Zwiegnet Reading Adventures: Oz.
+
+          Games: Cadet Pinball, Minesweeper, Solitaire, Rodent's Revenge, Zwiegnet Reading Adventures: Oz, and Westward Trail. Original code and art. Not affiliated with Microsoft, MECC, Davidson, or MGM.
+          EOF
+          )
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; refusing to overwrite published artifacts."
+            exit 1
+          fi
+          mapfile -t assets < <(find dist -maxdepth 1 -type f \
+            \( -name 'classicgames-[0-9]*.noarch.rpm' -o -name 'classicgames-[0-9]*.src.rpm' -o -name 'classicgames-*-windows-x64.zip' \) \
+            | sort)
+          if [[ ${#assets[@]} -ne 3 ]]; then
+            echo "Expected the noarch RPM, the source RPM, and the Windows zip, found ${#assets[@]} file(s): ${assets[*]:-none}" >&2
+            exit 1
+          fi
+          gh release create "$tag" "${assets[@]}" \
+            --target "$GITHUB_SHA" \
+            --title "$title" \
+            --notes "$notes" \
+            --latest
