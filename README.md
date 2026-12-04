@@ -78,13 +78,13 @@ The RPM is built in an AlmaLinux 10 container. It is noarch and depends on `pyth
 ```bash
 sudo dnf install -y epel-release
 sudo crb enable
-sudo dnf install ./classicgames-1.3.0-ZWIEGNET.1.el10.noarch.rpm
+sudo dnf install ./classicgames-1.4.0-ZWIEGNET.1.el10.noarch.rpm
 classicgames
 oz
 man classicgames
 ```
 
-The release tag looks like `classicgames-1.3.0-ZWIEGNET.1.el10`. Later builds of the same version increment the ZWIEGNET number (`ZWIEGNET.2.el10`, and so on). The same release also carries the source RPM and the Windows zip.
+The release tag looks like `classicgames-1.4.0-ZWIEGNET.1.el10`. Later builds of the same version increment the ZWIEGNET number (`ZWIEGNET.2.el10`, and so on). The same release also carries the source RPM and the Windows zip.
 
 Vendor and packager are Zwiegnet. There is no warranty.
 
@@ -108,6 +108,10 @@ A push to `main` runs `.github/workflows/build-rpm.yml`. One job builds and test
 After installation, search the application menu for Minesweeper, Solitaire, Pinball, Space Cadet, Rodent's Revenge, Oz, or Oregon Trail. Each game has its own `.desktop` file and command. Settings are stored per game in `~/.config/classicgames/<game>` on Linux (`$XDG_CONFIG_HOME` when that is set) and in `%APPDATA%\Zwiegnet\ClassicGames\<game>` on Windows.
 
 ## Changelog
+
+### 1.4.0
+
+Solitaire faces are classic double-ended courts: a jack with a staff, a queen with a flower, and a king with a sword, in red or black ink, with rank and pip indexes at both ends. Deck backs are an original lattice. The design is in `docs/solitaire/GAME_DESIGN.md`. Rodent's Revenge shows the full hint, "eat the cheese," instead of a line cut off at the bottom of the window.
 
 ### 1.3.0
 

@@ -11,6 +11,7 @@ import random
 
 import pygame
 
+from .solitaire_art import court_half, deck_back
 from ..theme import (
     BG,
     BG_CODE,
@@ -609,6 +610,16 @@ class Solitaire:
     def prepare_demo(self) -> None:
         self.deal(seed=4, draw_n=3)
         self.draw_cards()
+        # Keep a court card in view so the table shows a face, not only pips.
+        shown = [card for pile in self.tableau for card in pile if card["up"] and card["rank"] > 10]
+        if self.waste and self.waste[-1]["rank"] > 10:
+            shown.append(self.waste[-1])
+        if not shown:
+            for pile in self.tableau:
+                if pile and pile[-1]["up"]:
+                    pile[-1]["rank"] = 13
+                    pile[-1]["suit"] = "hearts"
+                    break
         # Play a legal waste-to-tableau or foundation move when one exists so
         # the screenshot is a game in progress, not only a fresh deal.
         if self.waste:
@@ -634,22 +645,9 @@ class Solitaire:
         self._draw_face(surf, front, 1, "hearts", mini=True)
 
     def _draw_back(self, surf, rect) -> None:
-        fills = {"red": (140, 24, 32), "green": (16, 90, 48)}
-        pygame.draw.rect(surf, fills.get(self.back, (12, 28, 120)), rect, border_radius=5)
-        previous = surf.get_clip()
-        surf.set_clip(rect.inflate(-4, -4))
-        inner = rect.inflate(-8, -8)
-        for i in range(-inner.h, inner.w + inner.h, 8):
-            pygame.draw.line(
-                surf,
-                (90, 130, 220),
-                (inner.x + i, inner.bottom),
-                (inner.x + i + inner.h, inner.top),
-                1,
-            )
-        surf.set_clip(previous)
-        pygame.draw.rect(surf, (210, 220, 255), rect, 3, border_radius=5)
-        pygame.draw.circle(surf, (230, 236, 255), rect.center, min(rect.w, rect.h) // 6, 2)
+        image = deck_back(self.back, (rect.w, rect.h))
+        surf.blit(image, rect.topleft)
+        pygame.draw.rect(surf, (250, 250, 246), rect, 2, border_radius=4)
 
     def _draw_pip(self, surf, suit, center, scale, pale=False) -> None:
         if pale:
@@ -718,32 +716,52 @@ class Solitaire:
             return [(0, 0.05, False)]
         return spots
 
-    def _draw_face(self, surf, rect, rank, suit, mini=False) -> None:
-        pygame.draw.rect(surf, (252, 252, 250), rect, border_radius=4)
-        pygame.draw.rect(surf, (40, 40, 40), rect, 1, border_radius=4)
+    def _draw_index(self, surf, rect, rank, suit, mini=False) -> None:
         color = RED_SUIT if is_red(suit) else INK
-        size = 11 if mini else 18
+        size = 11 if mini else 16
         label = font(size, bold=True).render(RANKS[rank], True, color)
-        surf.blit(label, (rect.x + 4, rect.y + 2))
-        self._draw_pip(surf, suit, (rect.x + 12, rect.y + (22 if not mini else 16)), 5 if mini else 7)
+        surf.blit(label, (rect.x + 3, rect.y + 1))
+        self._draw_pip(surf, suit, (rect.x + (8 if mini else 10), rect.y + (14 if mini else 20)), 4 if mini else 6)
+        if mini:
+            return
+        turned = pygame.transform.rotate(label, 180)
+        surf.blit(turned, (rect.right - turned.get_width() - 3, rect.bottom - turned.get_height() - 1))
+        pip = pygame.Surface((18, 18), pygame.SRCALPHA)
+        self._draw_pip(pip, suit, (9, 8), 5)
+        pip = pygame.transform.rotate(pip, 180)
+        surf.blit(pip, (rect.right - 20, rect.bottom - 24))
+
+    def _draw_court(self, surf, rect, rank, suit) -> None:
+        panel = rect.inflate(-16, -26)
+        panel.y += 2
+        half_h = max(8, panel.h // 2)
+        letter = {11: "J", 12: "Q", 13: "K"}.get(rank, "K")
+        half = court_half(letter, is_red(suit), (panel.w, half_h))
+        clip = surf.get_clip()
+        surf.set_clip(panel)
+        surf.blit(half, panel.topleft)
+        surf.blit(pygame.transform.flip(half, False, True), (panel.x, panel.y + half_h))
+        surf.set_clip(clip)
+        band = pygame.Rect(panel.x, panel.centery - 7, panel.w, 14)
+        pygame.draw.rect(surf, (252, 248, 242), band)
+        self._draw_pip(surf, suit, band.center, 7)
+
+    def _draw_face(self, surf, rect, rank, suit, mini=False) -> None:
+        pygame.draw.rect(surf, (0, 50, 20), rect.move(2, 2), border_radius=4)
+        pygame.draw.rect(surf, (252, 250, 246), rect, border_radius=4)
+        pygame.draw.rect(surf, (36, 36, 36), rect, 1, border_radius=4)
+        self._draw_index(surf, rect, rank, suit, mini=mini)
         if mini:
             self._draw_pip(surf, suit, (rect.centerx, rect.centery + 4), 8)
             return
         if rank > 10:
-            panel = rect.inflate(-22, -28)
-            pygame.draw.rect(surf, (255, 248, 240) if is_red(suit) else (245, 245, 248), panel, border_radius=3)
-            pygame.draw.rect(surf, color, panel, 2, border_radius=3)
-            court = font(28, bold=True).render(RANKS[rank], True, color)
-            surf.blit(court, court.get_rect(center=panel.center))
-            self._draw_pip(surf, suit, (panel.centerx, panel.centery + 22), 10)
-        else:
-            scale = 7 if rank < 8 else 6
-            for px, py, flip in self._pip_spots(rank):
-                cx = rect.centerx + int(px * rect.w)
-                cy = rect.centery + int(py * rect.h)
-                self._draw_pip(surf, suit, (cx, cy), scale)
-        corner = font(14, bold=True).render(RANKS[rank], True, color)
-        surf.blit(corner, (rect.right - corner.get_width() - 4, rect.bottom - 16))
+            self._draw_court(surf, rect, rank, suit)
+            return
+        scale = 8 if rank < 8 else 6
+        for px, py, _flip in self._pip_spots(rank):
+            cx = rect.centerx + int(px * (rect.w - 28))
+            cy = rect.centery + int(py * (rect.h - 36))
+            self._draw_pip(surf, suit, (cx, cy), scale)
 
     def _draw_card(self, surf, rect, card) -> None:
         if card["up"]:
@@ -754,7 +772,10 @@ class Solitaire:
     def draw(self, surf) -> None:
         from ..classicui import GRAY, bevel
 
-        surf.fill((0, 112, 32))
+        surf.fill((0, 108, 32))
+        shade = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        pygame.draw.rect(shade, (0, 0, 0, 40), shade.get_rect(), 28)
+        surf.blit(shade, (0, 0))
         self.menu.draw(surf, checked=set())
         # Stock
         if self.stock:

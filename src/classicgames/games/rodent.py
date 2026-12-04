@@ -431,7 +431,8 @@ class Rodent:
         cols = maxc - minc + 1
         hud_h = 64
         top = 36
-        size = max(8, min((WIDTH - 24) // cols, (HEIGHT - top - hud_h - 16) // rows))
+        note_h = 26
+        size = max(8, min((WIDTH - 24) // cols, (HEIGHT - top - hud_h - note_h - 8) // rows))
         board_w = size * cols
         board_h = size * rows
         origin = ((WIDTH - board_w) // 2, top + hud_h)
@@ -457,7 +458,6 @@ class Rodent:
             for c in range(minc, maxc + 1):
                 rect = self._tile_rect(r, c, origin, size, minr, minc)
                 cell = self.grid[r][c]
-                floor_name = "floor" if (r + c) % 2 == 0 else "floor"
                 facing = "right" if (r + c) % 2 == 0 else "left"
                 surf.blit(sprite("wall" if cell == "#" else "floor", size, facing), rect.topleft)
                 kind = names.get(cell)
@@ -474,8 +474,9 @@ class Rodent:
             surf.blit(sprite("cat", size, "left" if cat.c < mc else "right"), rect.topleft)
             if cat.tangle:
                 pygame.draw.circle(surf, (220, 60, 80), rect.center, max(4, size // 5), 2)
-        note = font(15).render(self.note, True, (230, 224, 200))
-        surf.blit(note, (origin[0], origin[1] + board_h + 6))
+        note = font(16).render(self.note, True, (230, 224, 200))
+        note_y = min(origin[1] + board_h + 4, HEIGHT - note.get_height() - 4)
+        surf.blit(note, (origin[0], note_y))
         if self.phase == "clear":
             banner = "Space: next pantry"
         elif self.phase == "cleared":
