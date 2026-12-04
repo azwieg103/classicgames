@@ -5,7 +5,17 @@ classicgames, oz \- Zwiegnet classic desktop games
 .B classicgames
 .RI [ game ]
 .br
+.B minesweeper
+.br
+.B solitaire
+.br
+.B pinball
+.br
+.B rodent
+.br
 .B oz
+.br
+.B westward
 .SH DESCRIPTION
 .B classicgames
 opens a Zwiegnet launcher for six original games. Pass a game id to skip
@@ -130,13 +140,42 @@ Print usage.
 .TP
 .B \-V, \-\-version
 Print the version.
+.SH SETTINGS
+Each game stores its own settings. On Linux the directory is
+.I ~/.config/classicgames/<game>
+(or
+.I $XDG_CONFIG_HOME/classicgames/<game>
+). On Windows it is
+.IR "%APPDATA%\\Zwiegnet\\ClassicGames\\<game>" .
+The file is
+.IR settings.json .
+.PP
+Solitaire remembers the deck back (B), draw 1 or draw 3, standard or no scoring (N), the timed game (T), and whether the status bar is shown (U).
+Minesweeper remembers beginner, intermediate, or expert, an optional custom field, question-mark marks, and the best time for each field.
+Cadet Pinball remembers sound, the number of players, flipper and plunger controls, and high scores.
+Rodent's Revenge remembers the level and the speed (V cycles slow, normal, and fast).
+Oz remembers the reading level, companion, word bag, and place on the journey.
+Westward Trail remembers the journey in progress.
 .SH FILES
 .TP
 .I /usr/bin/classicgames
 Launcher.
 .TP
+.I /usr/bin/minesweeper
+.br
+.I /usr/bin/solitaire
+.br
+.I /usr/bin/pinball
+.br
+.I /usr/bin/rodent
+.br
 .I /usr/bin/oz
-Reading game.
+.br
+.I /usr/bin/westward
+Separate commands so each game can be found by name. Each has a matching desktop entry.
+.TP
+.I /usr/share/applications/*.desktop
+Menu entries named Minesweeper, Solitaire, Cadet Pinball, Rodent's Revenge, Reading Adventures: Oz, and Westward Trail. Keywords include the familiar names, including Space Cadet and Oregon Trail.
 .TP
 .I /usr/share/classicgames
 Python package.

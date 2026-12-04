@@ -57,7 +57,21 @@ class Solitaire:
     name = "solitaire"
 
     def __init__(self):
-        self.draw_n = 1
+        from ..settings import load
+
+        prefs = load("solitaire", {
+            "draw_n": 1,
+            "back": "blue",
+            "scoring": "standard",
+            "timed": False,
+            "status_bar": True,
+        })
+        self.draw_n = 3 if int(prefs.get("draw_n", 1)) == 3 else 1
+        self.back = prefs.get("back", "blue")
+        self.scoring = prefs.get("scoring", "standard")
+        self.timed = bool(prefs.get("timed", False))
+        self.status_bar = bool(prefs.get("status_bar", True))
+        self.started_at = None
         self.buttons = [
             Button((24, HEIGHT - 52, 140, 36), "Draw 1", key=pygame.K_1),
             Button((176, HEIGHT - 52, 140, 36), "Draw 3", key=pygame.K_3),
@@ -88,7 +102,9 @@ class Solitaire:
         self.won = False
         self.drag = None
         self.win_bits = []
+        self.started_at = __import__("time").monotonic() if self.timed else None
         self._layout()
+        self._persist()
 
     def _layout(self) -> None:
         self.positions = {}
@@ -104,7 +120,20 @@ class Solitaire:
         self.tab_x = [left + i * (CW + 16) for i in range(7)]
         self.tab_y = top + CH + 22
 
+    def _persist(self) -> None:
+        from ..settings import save
+
+        save("solitaire", {
+            "draw_n": self.draw_n,
+            "back": self.back,
+            "scoring": self.scoring,
+            "timed": self.timed,
+            "status_bar": self.status_bar,
+        })
+
     def _add_score(self, delta: int) -> None:
+        if self.scoring == "none":
+            return
         self.score = max(0, self.score + delta)
 
     def _card_y(self, pile, index) -> int:
@@ -351,6 +380,23 @@ class Solitaire:
         if event.type == pygame.KEYDOWN and event.key == pygame.K_d:
             self.deal(draw_n=1 if self.draw_n == 3 else 3)
             return None
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_b:
+            self.back = "red" if self.back == "blue" else "blue"
+            self._persist()
+            return None
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_t:
+            self.timed = not self.timed
+            self.started_at = __import__("time").monotonic() if self.timed else None
+            self._persist()
+            return None
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_n:
+            self.scoring = "none" if self.scoring == "standard" else "standard"
+            self._persist()
+            return None
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_u:
+            self.status_bar = not self.status_bar
+            self._persist()
+            return None
         for button in self.buttons:
             if button.handle(event):
                 if button.label.startswith("Draw 1"):
@@ -459,7 +505,8 @@ class Solitaire:
         self._draw_face(surf, front, 1, "hearts", mini=True)
 
     def _draw_back(self, surf, rect) -> None:
-        pygame.draw.rect(surf, (12, 28, 120), rect, border_radius=5)
+        blue = self.back != "red"
+        pygame.draw.rect(surf, (12, 28, 120) if blue else (140, 24, 32), rect, border_radius=5)
         previous = surf.get_clip()
         surf.set_clip(rect.inflate(-4, -4))
         inner = rect.inflate(-8, -8)
@@ -622,10 +669,18 @@ class Solitaire:
                 self._draw_card(surf, pygame.Rect(x, y + n * 22, CW, CH), card)
         for bit in self.win_bits:
             self._draw_face(surf, pygame.Rect(bit["x"], bit["y"], CW, CH), bit["rank"], bit["suit"])
-        panel = font(20, bold=True).render(f"Score {self.score}", True, CREAM)
-        moves = font(18).render(f"Moves {self.moves}    Draw {self.draw_n}", True, (220, 245, 230))
-        surf.blit(panel, (340, HEIGHT - 48))
-        surf.blit(moves, (500, HEIGHT - 46))
+        if self.status_bar:
+            elapsed = 0
+            if self.timed and self.started_at:
+                elapsed = int(__import__("time").monotonic() - self.started_at)
+            panel = font(20, bold=True).render(
+                f"Score {self.score}    {self.scoring}    {elapsed // 60:02d}:{elapsed % 60:02d}",
+                True,
+                CREAM,
+            )
+            moves = font(18).render(f"Moves {self.moves}    Draw {self.draw_n}    Back {self.back}", True, (220, 245, 230))
+            surf.blit(panel, (340, HEIGHT - 48))
+            surf.blit(moves, (620, HEIGHT - 46))
         for button in self.buttons:
             hot = (button.label.startswith("Draw 1") and self.draw_n == 1) or (
                 button.label.startswith("Draw 3") and self.draw_n == 3

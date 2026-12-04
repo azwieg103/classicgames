@@ -61,7 +61,7 @@ make test
 
 ## Windows
 
-Each GitHub Release includes `classicgames-<version>-ZWIEGNET.N.el10-windows-x64.zip`. Unzip it and run `classicgames.exe`. `oz.exe` starts the reading game.
+Each GitHub Release includes `classicgames-<version>-ZWIEGNET.N.el10-windows-x64.zip` and a setup program, `classicgames-<version>-ZWIEGNET.N.el10-windows-x64-setup.exe`. The zip has `classicgames.exe`, `minesweeper.exe`, `solitaire.exe`, `pinball.exe`, `rodent.exe`, `oz.exe`, and `westward.exe`. The setup program installs those programs and creates a Start Menu shortcut for each searchable name: Minesweeper, Solitaire, Cadet Pinball, Rodent's Revenge, Reading Adventures Oz, and Westward Trail.
 
 ## AlmaLinux 10 and Enterprise Linux 10
 
@@ -70,13 +70,13 @@ The RPM is built in an AlmaLinux 10 container. It is noarch and depends on `pyth
 ```bash
 sudo dnf install -y epel-release
 sudo crb enable
-sudo dnf install ./classicgames-1.1.0-ZWIEGNET.1.el10.noarch.rpm
+sudo dnf install ./classicgames-1.2.0-ZWIEGNET.1.el10.noarch.rpm
 classicgames
 oz
 man classicgames
 ```
 
-The release tag looks like `classicgames-1.1.0-ZWIEGNET.1.el10`. Later builds of the same version increment the ZWIEGNET number (`ZWIEGNET.2.el10`, and so on). The same release also carries the source RPM and the Windows zip.
+The release tag looks like `classicgames-1.2.0-ZWIEGNET.1.el10`. Later builds of the same version increment the ZWIEGNET number (`ZWIEGNET.2.el10`, and so on). The same release also carries the source RPM and the Windows zip.
 
 Vendor and packager are Zwiegnet. There is no warranty.
 
@@ -97,7 +97,13 @@ The RPM and source RPM are written to `dist/`.
 
 A push to `main` runs `.github/workflows/build-rpm.yml`. One job builds and tests the RPM in `almalinux:10`. Another builds the Windows zip. When both succeed and the commit is still the tip of `main`, they are published together as a GitHub Release.
 
+After installation, search the application menu for Minesweeper, Solitaire, Pinball, Space Cadet, Rodent's Revenge, Oz, or Oregon Trail. Each game has its own `.desktop` file and command. Settings are stored per game in `~/.config/classicgames/<game>` on Linux (`$XDG_CONFIG_HOME` when that is set) and in `%APPDATA%\Zwiegnet\ClassicGames\<game>` on Windows.
+
 ## Changelog
+
+### 1.2.0
+
+Each game is its own launcher and desktop entry, so the system menu can find Minesweeper, Solitaire, Cadet Pinball, Rodent's Revenge, Oz, and Westward Trail. The Windows setup program adds a Start Menu shortcut for each. Settings and saved games persist in the per-user config directory.
 
 ### 1.1.0
 

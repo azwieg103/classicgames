@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Cadet Pinball
+GenericName=Pinball
+Comment=Zwiegnet Classic Games
+Exec=pinball
+Icon=pinball
+Terminal=false
+Type=Application
+Categories=Game;ArcadeGame;
+Keywords=Pinball;Space Cadet;Cadet Pinball;Arcade;Zwiegnet;

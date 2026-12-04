@@ -72,8 +72,30 @@ class Pinball:
     name = "pinball"
 
     def __init__(self):
+        from ..settings import load
+
+        prefs = load("pinball", {
+            "sound": True,
+            "players": 1,
+            "controls": {"left": "K_LEFT", "right": "K_RIGHT", "plunge": "K_SPACE"},
+            "high_scores": [],
+        })
+        self.sound = bool(prefs.get("sound", True))
+        self.players = max(1, min(4, int(prefs.get("players", 1) or 1)))
+        self.controls = prefs.get("controls") or {"left": "K_LEFT", "right": "K_RIGHT", "plunge": "K_SPACE"}
+        self.high_scores = list(prefs.get("high_scores") or [])
         self._build_table()
         self.reset()
+
+    def _persist(self) -> None:
+        from ..settings import save
+
+        save("pinball", {
+            "sound": self.sound,
+            "players": self.players,
+            "controls": self.controls,
+            "high_scores": self.high_scores[:10],
+        })
 
     def _build_table(self) -> None:
         # Playfield in its own coordinate space, drawn translated.
@@ -324,6 +346,9 @@ class Pinball:
                 self.state = "over"
                 self.message = "Cadet watch ended"
                 self.locked = False
+                self.high_scores.append({"score": self.score, "rank": self.rank_title()})
+                self.high_scores = sorted(self.high_scores, key=lambda item: item["score"], reverse=True)[:10]
+                self._persist()
             else:
                 self.ball = {"x": 380, "y": 560, "vx": 0.0, "vy": 0.0, "r": BALL_R}
                 self.locked = True
@@ -352,12 +377,18 @@ class Pinball:
 
     def update(self, dt):
         keys = pygame.key.get_pressed()
-        left = keys[pygame.K_LEFT] or keys[pygame.K_a] or keys[pygame.K_LSHIFT]
-        right = keys[pygame.K_RIGHT] or keys[pygame.K_d] or keys[pygame.K_RSHIFT]
-        charging = keys[pygame.K_SPACE] and self.locked and self.state == "play"
-        release = self.charging and not keys[pygame.K_SPACE]
+
+        def held(name, fallback):
+            code = getattr(pygame, str(self.controls.get(name, fallback)), fallback if isinstance(fallback, int) else pygame.K_SPACE)
+            return keys[code]
+
+        left = held("left", pygame.K_LEFT) or keys[pygame.K_a] or keys[pygame.K_LSHIFT]
+        right = held("right", pygame.K_RIGHT) or keys[pygame.K_d] or keys[pygame.K_RSHIFT]
+        plunge = held("plunge", pygame.K_SPACE)
+        charging = plunge and self.locked and self.state == "play"
+        release = self.charging and not plunge
         self.step(dt, left=left, right=right, charging=charging or self.charging and keys[pygame.K_SPACE], release=release)
-        if keys[pygame.K_SPACE] and self.locked:
+        if plunge and self.locked:
             self.charging = True
 
     def prepare_demo(self) -> None:

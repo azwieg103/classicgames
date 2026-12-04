@@ -166,27 +166,27 @@ jobs:
           python -m unittest discover -s tests -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $icon = (Resolve-Path "assets/zwiegnet/classicgames.ico").Path
-          python -m PyInstaller --noconfirm --onefile --windowed --name classicgames `
-            --distpath dist/win --workpath build/classicgames --specpath build/spec `
-            --paths src --collect-submodules classicgames --collect-all pygame `
-            --exclude-module pygame.tests --exclude-module pygame.examples `
-            --icon $icon `
-            packaging/windows/classicgames_entry.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m PyInstaller --noconfirm --onefile --windowed --name oz `
-            --distpath dist/win --workpath build/oz --specpath build/spec `
-            --paths src --collect-submodules classicgames --collect-all pygame `
-            --exclude-module pygame.tests --exclude-module pygame.examples `
-            --icon $icon `
-            packaging/windows/oz_entry.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($name in @("classicgames", "minesweeper", "solitaire", "pinball", "rodent", "oz", "westward")) {
+            python -m PyInstaller --noconfirm --onefile --windowed --name $name `
+              --distpath dist/win --workpath "build/$name" --specpath build/spec `
+              --paths src --collect-submodules classicgames --collect-all pygame `
+              --exclude-module pygame.tests --exclude-module pygame.examples `
+              --icon $icon `
+              packaging/windows/launch_game.py
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
           New-Item -ItemType Directory -Force -Path dist/package | Out-Null
-          Copy-Item dist/win/classicgames.exe, dist/win/oz.exe, README.md, LICENSE dist/package/
+          Copy-Item dist/win/*.exe, README.md, LICENSE dist/package/
           $version = (Get-Content VERSION -Raw).Trim()
           $zip = "dist/classicgames-$version-windows-x64.zip"
           if (Test-Path $zip) { Remove-Item $zip }
           Compress-Archive -Path dist/package/* -DestinationPath $zip
-          Get-Item $zip
+          choco install nsis --no-progress -y
+          $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) { $makensis = "makensis" }
+          & $makensis packaging\windows\classicgames.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist -File | Select-Object Name, Length
 
       - name: Select release name for the zip
         id: names
@@ -225,7 +225,11 @@ jobs:
           $src = Get-ChildItem dist/classicgames-*-windows-x64.zip | Select-Object -First 1
           $dest = "dist/classicgames-$version-$release-windows-x64.zip"
           Move-Item $src.FullName $dest -Force
+          $setup = Get-Item dist/classicgames-setup.exe
+          $setupDest = "dist/classicgames-$version-$release-windows-x64-setup.exe"
+          Move-Item $setup.FullName $setupDest -Force
           Write-Host "Windows package $dest"
+          Write-Host "Windows installer $setupDest"
 
       - name: Confirm this is still the latest main build
         if: success()
@@ -247,7 +251,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: classicgames-windows-x64
-          path: dist/classicgames-*-windows-x64.zip
+          path: |
+            dist/classicgames-*-windows-x64.zip
+            dist/classicgames-*-windows-x64-setup.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -294,7 +300,7 @@ jobs:
           sudo dnf install ./classicgames-${version}.noarch.rpm
           \`\`\`
 
-          The Windows zip contains classicgames.exe and oz.exe. oz starts Zwiegnet Reading Adventures: Oz.
+          The Windows zip contains one exe per game. The setup exe adds a Start Menu shortcut for Minesweeper, Solitaire, Cadet Pinball, Rodent's Revenge, Reading Adventures Oz, Westward Trail, and the launcher. oz.exe still starts the reading game.
 
           Games: Cadet Pinball, Minesweeper, Solitaire, Rodent's Revenge, Zwiegnet Reading Adventures: Oz, and Westward Trail. Original code and art. Not affiliated with Microsoft, MECC, Davidson, or MGM.
 
@@ -306,10 +312,11 @@ jobs:
             exit 1
           fi
           mapfile -t assets < <(find dist -maxdepth 1 -type f \
-            \( -name 'classicgames-[0-9]*.noarch.rpm' -o -name 'classicgames-[0-9]*.src.rpm' -o -name 'classicgames-*-windows-x64.zip' \) \
+            \( -name 'classicgames-[0-9]*.noarch.rpm' -o -name 'classicgames-[0-9]*.src.rpm' \
+               -o -name 'classicgames-*-windows-x64.zip' -o -name 'classicgames-*-windows-x64-setup.exe' \) \
             | sort)
-          if [[ ${#assets[@]} -ne 3 ]]; then
-            echo "Expected the noarch RPM, the source RPM, and the Windows zip, found ${#assets[@]} file(s): ${assets[*]:-none}" >&2
+          if [[ ${#assets[@]} -ne 4 ]]; then
+            echo "Expected the noarch RPM, the source RPM, the Windows zip, and the setup exe, found ${#assets[@]} file(s): ${assets[*]:-none}" >&2
             exit 1
           fi
           gh release create "$tag" "${assets[@]}" \

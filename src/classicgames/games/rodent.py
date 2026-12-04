@@ -126,16 +126,23 @@ class Rodent:
     name = "rodent"
 
     def __init__(self):
-        self.level_index = 0
+        from ..settings import load
+
+        prefs = load("rodent", {"level": 0, "speed": "normal"})
+        self.level_index = int(prefs.get("level", 0) or 0)
+        self.speed = prefs.get("speed", "normal")
+        if self.speed not in ("slow", "normal", "fast"):
+            self.speed = "normal"
         self.score = 0
         self.lives = 3
         self.phase = "play"
-        self.load_level(0)
+        self.load_level(self.level_index)
 
     def load_level(self, index: int) -> None:
         self.level_index = index % len(LEVELS)
         spec = LEVELS[self.level_index]
-        self.cat_every = spec["cat_every"]
+        scale = {"slow": 2, "normal": 1, "fast": 1}[getattr(self, "speed", "normal")]
+        self.cat_every = spec["cat_every"] * scale if self.speed != "fast" else max(1, spec["cat_every"] // 2)
         self.name_level = spec["name"]
         self.grid = [list(row) for row in spec["rows"]]
         self.rows = len(self.grid)
@@ -153,6 +160,12 @@ class Rodent:
         self.turns = 0
         self.phase = "play"
         self.note = "Push blocks. Trap every cat, then eat the cheese."
+        self._persist()
+
+    def _persist(self) -> None:
+        from ..settings import save
+
+        save("rodent", {"level": self.level_index, "speed": self.speed})
 
     def inside(self, r, c) -> bool:
         return 0 <= r < self.rows and 0 <= c < self.cols
@@ -311,6 +324,12 @@ class Rodent:
             return None
         if event.key == pygame.K_ESCAPE:
             return "back"
+        if event.key == pygame.K_v:
+            order = ("slow", "normal", "fast")
+            self.speed = order[(order.index(self.speed) + 1) % 3]
+            self.load_level(self.level_index)
+            self.note = f"Speed is {self.speed}."
+            return None
         if event.key == pygame.K_r:
             score, lives = self.score, self.lives
             self.load_level(self.level_index)

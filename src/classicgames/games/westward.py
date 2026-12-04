@@ -96,6 +96,43 @@ class Trail:
         self.pending_river = None
         self.sick_name = ""
 
+    def to_dict(self) -> dict:
+        return {
+            "leader": self.leader,
+            "job_id": self.job_id,
+            "money": self.money,
+            "oxen": self.oxen,
+            "food": self.food,
+            "clothing": self.clothing,
+            "ammo": self.ammo,
+            "parts": self.parts,
+            "medicine": self.medicine,
+            "pace": self.pace,
+            "rations": self.rations,
+            "party": self.party,
+            "miles": self.miles,
+            "day": self.day,
+            "phase": self.phase,
+            "next_landmark": self.next_landmark,
+            "journal": self.journal[-40:],
+            "pending_river": self.pending_river,
+            "sick_name": self.sick_name,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Trail":
+        trail = cls(seed=1, leader=data.get("leader", "Harper"), job=data.get("job_id", "homesteader"))
+        for key in ("money", "oxen", "food", "clothing", "ammo", "medicine", "pace", "rations", "miles", "day", "phase", "next_landmark", "sick_name"):
+            if key in data:
+                setattr(trail, key, data[key])
+        if isinstance(data.get("parts"), dict):
+            trail.parts.update(data["parts"])
+        if isinstance(data.get("party"), list):
+            trail.party = data["party"]
+        trail.journal = list(data.get("journal") or trail.journal)
+        trail.pending_river = data.get("pending_river")
+        return trail
+
     def alive(self):
         return [p for p in self.party if p["health"] > 0]
 
@@ -373,6 +410,8 @@ class Westward:
     name = "westward"
 
     def __init__(self):
+        from ..settings import load
+
         self.trail = None
         self.phase = "title"
         self.name = "Harper"
@@ -380,6 +419,21 @@ class Westward:
         self.message = "An 1840s wagon road from Independence to the Willamette."
         self.hunt = None
         self.buttons: list[Button] = []
+        saved = load("westward")
+        trail_data = saved.get("trail")
+        if isinstance(trail_data, dict) and trail_data.get("phase") not in (None, "store"):
+            self.trail = Trail.from_dict(trail_data)
+            self.phase = "trail"
+            self.name = self.trail.leader
+            self.job = self.trail.job_id
+            self.message = "Saved journey restored."
+
+    def _save(self) -> None:
+        from ..settings import save
+
+        if self.trail is None:
+            return
+        save("westward", {"trail": self.trail.to_dict()})
 
     def handle(self, event):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
@@ -488,6 +542,7 @@ class Westward:
             self.message = err or "The wagon leaves Independence."
             if not err:
                 self.phase = "trail"
+                self._save()
             return
         item = mapping.get(label)
         if not item:
@@ -502,6 +557,7 @@ class Westward:
         if label == "Travel":
             trail.travel()
             self.message = trail.journal[-1]
+            self._save()
         elif label == "Rest":
             trail.rest()
             self.message = trail.journal[-1]

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Zwiegnet Classic Games
+GenericName=Classic Games
+Comment=Zwiegnet Classic Games
+Exec=classicgames
+Icon=classicgames
+Terminal=false
+Type=Application
+Categories=Game;
+Keywords=classicgames;launcher;Zwiegnet;

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Minesweeper
+GenericName=Mine puzzle
+Comment=Zwiegnet Classic Games
+Exec=minesweeper
+Icon=minesweeper
+Terminal=false
+Type=Application
+Categories=Game;LogicGame;
+Keywords=Minesweeper;Mines;Puzzle;Zwiegnet;

@@ -1,10 +1,13 @@
 """Logic tests for the six games. Display is not required."""
 
 import os
+import tempfile
 import unittest
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="classicgames-test-")
+os.environ["APPDATA"] = tempfile.mkdtemp(prefix="classicgames-test-win-")
 
 import pygame
 
@@ -160,6 +163,35 @@ class WestwardTests(unittest.TestCase):
         self.assertGreater(trail.miles, before)
         self.assertGreater(trail.day, 0)
         self.assertIsInstance(trail.score(), int)
+
+
+class SettingsTests(unittest.TestCase):
+    def test_paths_and_round_trip(self):
+        from classicgames.settings import config_dir, load, save
+
+        linux = config_dir("solitaire")
+        self.assertIn("classicgames", str(linux))
+        save("solitaire", {"draw_n": 3, "back": "red", "scoring": "none", "timed": True, "status_bar": False})
+        data = load("solitaire")
+        self.assertEqual(data["draw_n"], 3)
+        self.assertEqual(data["back"], "red")
+        game = Solitaire()
+        self.assertEqual(game.draw_n, 3)
+        self.assertEqual(game.back, "red")
+        self.assertEqual(game.scoring, "none")
+        self.assertTrue(game.timed)
+        self.assertFalse(game.status_bar)
+
+    def test_minesweeper_best_time_and_marks(self):
+        from classicgames.settings import save
+
+        save("minesweeper", {"difficulty": 0, "marks": False, "best": {}, "custom": {"use": True, "cols": 9, "rows": 9, "mines": 5}})
+        game = Minesweeper()
+        self.assertFalse(game.marks)
+        self.assertEqual(game.mine_count, 5)
+        game.flag(1, 1)
+        game.flag(1, 1)
+        self.assertFalse(game.questions[1][1])
 
 
 class DrawTests(unittest.TestCase):

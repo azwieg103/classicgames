@@ -43,30 +43,45 @@ cp -a src/classicgames %{buildroot}%{_datadir}/classicgames/
 find %{buildroot} -type d -name __pycache__ -exec rm -rf {} +
 mkdir -p %{buildroot}%{_bindir}
 install -m 0755 packaging/linux/classicgames %{buildroot}%{_bindir}/classicgames
-install -m 0755 packaging/linux/oz %{buildroot}%{_bindir}/oz
+for game in minesweeper solitaire pinball rodent oz westward; do
+  ln -sf classicgames %{buildroot}%{_bindir}/$game
+done
 mkdir -p %{buildroot}%{_mandir}/man6
 install -m 0644 man/classicgames.6 %{buildroot}%{_mandir}/man6/classicgames.6
 install -m 0644 man/oz.6 %{buildroot}%{_mandir}/man6/oz.6
 mkdir -p %{buildroot}%{_datadir}/applications
-install -m 0644 packaging/classicgames.desktop %{buildroot}%{_datadir}/applications/classicgames.desktop
+install -m 0644 packaging/linux/applications/*.desktop %{buildroot}%{_datadir}/applications/
 mkdir -p %{buildroot}%{_datadir}/icons/hicolor/256x256/apps
 mkdir -p %{buildroot}%{_datadir}/icons/hicolor/scalable/apps
-install -m 0644 assets/zwiegnet/icon-256.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/classicgames.png
+install -m 0644 assets/icons/*.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/
 install -m 0644 assets/zwiegnet/zwiegnet-mark.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/classicgames.svg
 
 %files
 %license LICENSE
 %doc README.md
 %{_bindir}/classicgames
+%{_bindir}/minesweeper
+%{_bindir}/solitaire
+%{_bindir}/pinball
+%{_bindir}/rodent
 %{_bindir}/oz
+%{_bindir}/westward
 %{_datadir}/classicgames/classicgames
 %{_mandir}/man6/classicgames.6*
 %{_mandir}/man6/oz.6*
 %{_datadir}/applications/classicgames.desktop
-%{_datadir}/icons/hicolor/256x256/apps/classicgames.png
+%{_datadir}/applications/minesweeper.desktop
+%{_datadir}/applications/solitaire.desktop
+%{_datadir}/applications/pinball.desktop
+%{_datadir}/applications/rodent.desktop
+%{_datadir}/applications/oz.desktop
+%{_datadir}/applications/westward.desktop
+%{_datadir}/icons/hicolor/256x256/apps/*.png
 %{_datadir}/icons/hicolor/scalable/apps/classicgames.svg
 
 %changelog
+* Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.2.0-ZWIEGNET.1.el10
+- Separate desktop launchers and saved settings for each game.
 * Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.1.0-ZWIEGNET.1.el10
 - Closer classic layouts, colors, and original high-fidelity art for all six games.
 * Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.0.0-ZWIEGNET.1.el10

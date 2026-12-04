@@ -1,4 +1,15 @@
 #!/bin/sh
-# Zwiegnet Classic Games launcher. Installed by the Enterprise Linux RPM.
+# Zwiegnet Classic Games. The same program is installed under each game name
+# (minesweeper, solitaire, pinball, rodent, oz, westward) so the desktop
+# search finds a separate app. Invoking classicgames with no arguments opens
+# the launcher.
 export PYTHONPATH=/usr/share/classicgames${PYTHONPATH:+:$PYTHONPATH}
-exec python3 -m classicgames "$@"
+name=$(basename "$0" | tr '[:upper:]' '[:lower:]')
+case "$name" in
+  classicgames)
+    exec python3 -m classicgames "$@"
+    ;;
+  *)
+    exec python3 -m classicgames "$name" "$@"
+    ;;
+esac

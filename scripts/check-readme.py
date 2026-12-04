@@ -24,6 +24,10 @@ if "dnf install" not in readme:
     errors.append("README.md needs current AlmaLinux install instructions")
 if "classicgames.exe" not in readme:
     errors.append("README.md needs current Windows install instructions")
+if "Start Menu" not in readme:
+    errors.append("README.md must describe the Windows Start Menu shortcuts")
+if ".config/classicgames" not in readme:
+    errors.append("README.md must document the Linux settings directory")
 for shot in shots:
     if shot not in readme:
         errors.append(f"README.md must embed {shot}")

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Solitaire
+GenericName=Klondike card game
+Comment=Zwiegnet Classic Games
+Exec=solitaire
+Icon=solitaire
+Terminal=false
+Type=Application
+Categories=Game;CardGame;
+Keywords=Solitaire;Klondike;Cards;Zwiegnet;

@@ -416,8 +416,9 @@ class OzGame:
     title = "Zwiegnet Reading Adventures: Oz"
 
     def __init__(self, seed=None):
-        self.rng = random.Random(seed)
         self.phase = "title"  # title, level, friend, play, wish
+        self.seed = seed if seed is not None else random.randrange(1, 1_000_000_000)
+        self.rng = random.Random(self.seed)
         self.level = None
         self.friend = "dorothy"
         self.bag = []
@@ -430,9 +431,44 @@ class OzGame:
         self.wrong = 0
         self.skills_used = []
         self.buttons = []
+        self._restore()
 
-    def start_level(self, level: str) -> None:
+    def _persist(self) -> None:
+        from ..settings import save
+
+        save("oz", {
+            "phase": self.phase,
+            "level": self.level,
+            "friend": self.friend,
+            "bag": self.bag,
+            "goal": self.goal,
+            "index": self.index,
+            "wrong": self.wrong,
+            "skills_used": self.skills_used,
+            "seed": self.seed,
+            "feedback": self.feedback,
+        })
+
+    def _restore(self) -> None:
+        from ..settings import load
+
+        data = load("oz")
+        if data.get("phase") not in ("play", "friend", "wish") or not data.get("level"):
+            return
+        self.start_level(data["level"], seed=data.get("seed"), persist=False)
+        self.friend = data.get("friend") or "dorothy"
+        self.bag = list(data.get("bag") or [])
+        self.index = int(data.get("index") or 0)
+        self.wrong = int(data.get("wrong") or 0)
+        self.skills_used = list(data.get("skills_used") or [])
+        self.phase = data.get("phase") or "play"
+        self.feedback = data.get("feedback") or self.feedback
+
+    def start_level(self, level: str, seed=None, persist=True) -> None:
         self.level = level
+        if seed is not None:
+            self.seed = seed
+            self.rng = random.Random(seed)
         self.goal = LEVELS[level]["goal"]
         self.bag = []
         self.wrong = 0
@@ -441,6 +477,8 @@ class OzGame:
         self.feedback = "Choose who walks with you."
         self.phase = "friend"
         self._build_journey()
+        if persist:
+            self._persist()
 
     def _build_journey(self) -> None:
         scenes = list(SCENES)
@@ -472,6 +510,7 @@ class OzGame:
         self.phase = "play"
         self.feedback = f"{FRIEND_NAMES[self.friend]} carries the word bag."
         self.selected = None
+        self._persist()
 
     @property
     def stop(self):
@@ -531,6 +570,7 @@ class OzGame:
         self.selected = None
         if len(self.bag) >= self.goal or self.index >= len(self.stops):
             self.phase = "wish"
+        self._persist()
 
     def score(self) -> int:
         bonus = {"pre": 50, "early": 80, "advanced": 120}.get(self.level, 0)

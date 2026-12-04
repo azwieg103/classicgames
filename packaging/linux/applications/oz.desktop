@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Reading Adventures: Oz
+GenericName=Reading game
+Comment=Zwiegnet Classic Games
+Exec=oz
+Icon=oz
+Terminal=false
+Type=Application
+Categories=Game;Education;
+Keywords=Oz;Reading Adventures in Oz;Reading;Zwiegnet;

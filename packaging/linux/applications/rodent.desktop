@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Rodent's Revenge
+GenericName=Block puzzle
+Comment=Zwiegnet Classic Games
+Exec=rodent
+Icon=rodent
+Terminal=false
+Type=Application
+Categories=Game;LogicGame;
+Keywords=Rodent's Revenge;Rodent;Cats;Puzzle;Zwiegnet;

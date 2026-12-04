@@ -55,10 +55,33 @@ class Minesweeper:
     name = "minesweeper"
 
     def __init__(self):
-        self.diff_index = 0
+        from ..settings import load
+
+        prefs = load("minesweeper", {
+            "difficulty": 0,
+            "custom": None,
+            "marks": True,
+            "best": {},
+        })
+        self.diff_index = int(prefs.get("difficulty", 0) or 0)
+        if self.diff_index not in (0, 1, 2):
+            self.diff_index = 0
+        self.custom = prefs.get("custom")
+        self.marks = bool(prefs.get("marks", True))
+        self.best = prefs.get("best") or {}
         self.buttons: list[Button] = []
         self._layout_buttons()
         self.new_game(seed=None)
+
+    def _persist(self) -> None:
+        from ..settings import save
+
+        save("minesweeper", {
+            "difficulty": self.diff_index,
+            "custom": self.custom,
+            "marks": self.marks,
+            "best": self.best,
+        })
 
     def _layout_buttons(self) -> None:
         self.buttons = []
@@ -72,6 +95,11 @@ class Minesweeper:
         if diff_index is not None:
             self.diff_index = diff_index
         _key, _label, cols, rows, mines = DIFFICULTIES[self.diff_index]
+        if diff_index is None and isinstance(self.custom, dict) and self.custom.get("use"):
+            cols = int(self.custom.get("cols", cols))
+            rows = int(self.custom.get("rows", rows))
+            mines = int(self.custom.get("mines", mines))
+            mines = max(1, min(mines, cols * rows - 1))
         self.cols = cols
         self.rows = rows
         self.mine_count = mines
@@ -89,6 +117,7 @@ class Minesweeper:
         self.cursor = (0, 0)
         self.exploded = None
         self.chord_buffer = set()
+        self._persist()
 
     @property
     def flag_count(self) -> int:
@@ -167,7 +196,8 @@ class Minesweeper:
             return
         if self.flags[r][c]:
             self.flags[r][c] = False
-            self.questions[r][c] = True
+            if self.marks:
+                self.questions[r][c] = True
         elif self.questions[r][c]:
             self.questions[r][c] = False
         else:
@@ -197,6 +227,12 @@ class Minesweeper:
         self.ended_at = time.monotonic()
         for r, c in self.mines:
             self.flags[r][c] = True
+        key = DIFFICULTIES[self.diff_index][0]
+        seconds = self.elapsed()
+        previous = self.best.get(key)
+        if previous is None or seconds < previous:
+            self.best[key] = seconds
+            self._persist()
 
     def tile_geom(self):
         max_w = WIDTH - 64
