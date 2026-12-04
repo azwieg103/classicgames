@@ -7,12 +7,13 @@ counter follow the usual rules.
 
 from __future__ import annotations
 
-import math
 import random
 import time
 
 import pygame
 
+from ..classicui import tone
+from .minesweeper_art import face, flag, mine
 from ..theme import (
     BG,
     BG_CODE,
@@ -73,6 +74,7 @@ class Minesweeper:
         self.best = prefs.get("best") or {}
         self.face_rect = pygame.Rect(0, 0, 36, 36)
         self.face_down = False
+        self.pressed_cell = None
         self._custom_edit = {"cols": 16, "rows": 16, "mines": 40}
         from ..classicui import MenuBar
         self.menu = MenuBar([
@@ -200,6 +202,8 @@ class Minesweeper:
             self.exploded = (r, c)
             for mr, mc in self.mines:
                 self.revealed[mr][mc] = True
+            if self.sound:
+                tone(110, 140, 0.2)
             return
         stack = [(r, c)]
         while stack:
@@ -253,6 +257,9 @@ class Minesweeper:
         self.ended_at = time.monotonic()
         for r, c in self.mines:
             self.flags[r][c] = True
+            self.questions[r][c] = False
+        if self.sound:
+            tone(660, 90, 0.15)
         key = DIFFICULTIES[self.diff_index][0]
         seconds = self.elapsed()
         previous = self.best.get(key)
@@ -312,10 +319,10 @@ class Minesweeper:
             self._persist()
         elif action == "best":
             lines = [("close", "Close")]
-            for key, _label, _c, _r, _m in DIFFICULTIES:
+            for key, label, _c, _r, _m in DIFFICULTIES:
                 best = self.best.get(key)
                 shown = f"{best} s" if best is not None else "none"
-                lines.insert(-1, ("noop", f"{key}: {shown}"))
+                lines.insert(-1, ("noop", f"{label}: {shown}"))
             self.menu.open_modal("Best times", lines)
         elif action == "about":
             self.menu.open_modal("About Minesweeper", [("close", "Zwiegnet Minesweeper. Close")])
@@ -369,8 +376,12 @@ class Minesweeper:
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1 and self.face_down:
             inside = self.face_rect.collidepoint(event.pos)
             self.face_down = False
+            self.pressed_cell = None
             if inside:
                 self.new_game()
+            return None
+        if event.type == pygame.MOUSEMOTION and self.pressed_cell is not None:
+            self.pressed_cell = self.cell_at(event.pos)
             return None
         if event.type == pygame.KEYDOWN:
             r, c = self.cursor
@@ -391,11 +402,19 @@ class Minesweeper:
             if hit:
                 self.cursor = hit
                 if event.button == 1:
-                    self.reveal(*hit)
+                    if self.revealed[hit[0]][hit[1]]:
+                        self.chord(*hit)
+                    else:
+                        self.pressed_cell = hit
                 elif event.button == 3:
                     self.flag(*hit)
                 elif event.button == 2:
                     self.chord(*hit)
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and self.pressed_cell is not None:
+            hit = self.cell_at(event.pos)
+            self.pressed_cell = None
+            if hit and self.state == "play":
+                self.reveal(*hit)
         return None
 
     def update(self, dt):
@@ -437,53 +456,21 @@ class Minesweeper:
                 pygame.draw.circle(surf, colors[i], cell.center, max(2, size // 5))
 
     def _draw_mine(self, surf, rect, hot=False) -> None:
-        cx, cy = rect.center
-        r = max(4, rect.w // 2 - 5)
-        for i in range(8):
-            ang = i * 3.14159 / 4
-            x2 = cx + int(math.cos(ang) * (r + 3))
-            y2 = cy + int(math.sin(ang) * (r + 3))
-            pygame.draw.line(surf, (0, 0, 0), (cx, cy), (x2, y2), 2)
-        pygame.draw.circle(surf, (20, 20, 20) if not hot else (180, 0, 0), (cx, cy), r)
-        pygame.draw.circle(surf, (255, 255, 255), (cx - 2, cy - 2), max(1, r // 4))
+        if hot:
+            pygame.draw.rect(surf, (255, 0, 0), rect)
+        sprite = mine(max(12, rect.w - 6))
+        surf.blit(sprite, sprite.get_rect(center=rect.center))
 
-    def _draw_flag(self, surf, rect) -> None:
-        x, y = rect.centerx - 1, rect.centery
-        pygame.draw.line(surf, (0, 0, 0), (x, y + rect.h // 3 - 2), (x, y - rect.h // 3 + 2), 2)
-        pygame.draw.polygon(
-            surf,
-            (220, 0, 0),
-            [(x, y - rect.h // 3 + 2), (x + rect.w // 3, y - rect.h // 6), (x, y - 1)],
-        )
-        pygame.draw.line(surf, (0, 0, 0), (x - 5, y + rect.h // 3 - 2), (x + 5, y + rect.h // 3 - 2), 2)
+    def _draw_flag(self, surf, rect, wrong=False) -> None:
+        sprite = flag(max(12, rect.w - 4))
+        surf.blit(sprite, sprite.get_rect(center=rect.center))
+        if wrong:
+            pygame.draw.line(surf, (220, 0, 0), rect.topleft, rect.bottomright, 2)
+            pygame.draw.line(surf, (220, 0, 0), rect.topright, rect.bottomleft, 2)
 
-    def _draw_face(self, surf, center, mood) -> None:
-        pygame.draw.circle(surf, (255, 220, 0), center, 16)
-        pygame.draw.circle(surf, (0, 0, 0), center, 16, 1)
-        if mood == "lost":
-            eyes = ("x", "x")
-            mouth = "flat"
-        elif mood == "won":
-            eyes = ("o", "o")
-            mouth = "smile"
-        elif mood == "down":
-            eyes = ("o", "o")
-            mouth = "oh"
-        else:
-            eyes = ("o", "o")
-            mouth = "smile"
-        for dx, eye in ((-6, eyes[0]), (6, eyes[1])):
-            if eye == "x":
-                pygame.draw.line(surf, (0, 0, 0), (center[0] + dx - 3, center[1] - 6), (center[0] + dx + 3, center[1] - 1), 2)
-                pygame.draw.line(surf, (0, 0, 0), (center[0] + dx + 3, center[1] - 6), (center[0] + dx - 3, center[1] - 1), 2)
-            else:
-                pygame.draw.circle(surf, (0, 0, 0), (center[0] + dx, center[1] - 4), 2)
-        if mouth == "oh":
-            pygame.draw.circle(surf, (0, 0, 0), (center[0], center[1] + 6), 4, 1)
-        elif mouth == "flat":
-            pygame.draw.line(surf, (0, 0, 0), (center[0] - 6, center[1] + 7), (center[0] + 6, center[1] + 7), 2)
-        else:
-            pygame.draw.arc(surf, (0, 0, 0), (center[0] - 7, center[1] + 1, 14, 10), 3.4, 6.0, 2)
+    def _draw_face(self, surf, box, mood) -> None:
+        sprite = face(mood, box.w - 8)
+        surf.blit(sprite, sprite.get_rect(center=box.center))
 
     def draw(self, surf) -> None:
         from ..classicui import GRAY, bevel, led_number
@@ -496,35 +483,42 @@ class Minesweeper:
         rem = f"{self.remaining:03d}" if self.remaining >= 0 else f"-{abs(self.remaining):02d}"
         led_number(surf, rem, panel.x + 10, panel.y + 12)
         led_number(surf, f"{self.elapsed():03d}", panel.right - 82, panel.y + 12)
-        mood = "down" if self.face_down else {"play": "ok", "won": "won", "lost": "lost"}[self.state]
+        if self.pressed_cell is not None and self.state == "play":
+            mood = "wow"
+        else:
+            mood = {"play": "ok", "won": "won", "lost": "lost"}[self.state]
         face_box = pygame.Rect(0, 0, 36, 36)
         face_box.center = panel.center
         self.face_rect = face_box
         bevel(surf, face_box, raised=not self.face_down)
-        self._draw_face(surf, face_box.center, mood)
+        self._draw_face(surf, face_box, mood)
         field = pygame.Rect(ox - 6, oy - 6, board_w + 12, size * self.rows + 12)
         bevel(surf, field, raised=False, fill=(192, 192, 192))
         for r in range(self.rows):
             for c in range(self.cols):
-                rect = pygame.Rect(ox + c * size, oy + r * size, size, size)
-                inner = rect.inflate(-2, -2)
-                if self.revealed[r][c]:
+                rect = pygame.Rect(ox + c * size, oy + r * size, size - 1, size - 1)
+                pressed = self.pressed_cell == (r, c) and not self.flags[r][c]
+                if self.flags[r][c] and not pressed:
+                    bevel(surf, rect, raised=True)
+                    wrong = self.state == "lost" and (r, c) not in self.mines
+                    self._draw_flag(surf, rect, wrong=wrong)
+                elif self.revealed[r][c] or pressed:
                     pygame.draw.rect(surf, (192, 192, 192), rect)
                     pygame.draw.rect(surf, (128, 128, 128), rect, 1)
+                    if pressed:
+                        continue
                     if (r, c) in self.mines:
                         self._draw_mine(surf, rect, hot=self.exploded == (r, c))
                     elif self.numbers[r][c] > 0:
                         number_color = NUM_COLORS[self.numbers[r][c]] if self.color else (0, 0, 0)
-                        glyph = font(max(14, size - 8), bold=True).render(
+                        glyph = font(max(14, size - 6), bold=True).render(
                             str(self.numbers[r][c]), True, number_color
                         )
                         surf.blit(glyph, glyph.get_rect(center=rect.center))
                 else:
-                    bevel(surf, inner, raised=True)
-                    if self.flags[r][c]:
-                        self._draw_flag(surf, rect)
-                    elif self.questions[r][c]:
-                        q = font(max(14, size - 8), bold=True).render("?", True, (0, 0, 0))
+                    bevel(surf, rect, raised=True)
+                    if self.questions[r][c]:
+                        q = font(max(14, size - 6), bold=True).render("?", True, (0, 0, 0))
                         surf.blit(q, q.get_rect(center=rect.center))
         checks = []
         names = ("beginner", "intermediate", "expert")

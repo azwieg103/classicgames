@@ -80,6 +80,8 @@ install -m 0644 assets/zwiegnet/zwiegnet-mark.svg %{buildroot}%{_datadir}/icons/
 %{_datadir}/icons/hicolor/scalable/apps/classicgames.svg
 
 %changelog
+* Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.5.0-ZWIEGNET.1.el10
+- Minesweeper pixel face, flag, and mine, with press-to-reveal tiles.
 * Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.4.0-ZWIEGNET.1.el10
 - Solitaire court cards, and the Rodent hint fully on screen.
 * Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.3.0-ZWIEGNET.1.el10
