@@ -19,13 +19,13 @@ import random
 
 import pygame
 
+from ..classicui import tone
+from ..logo import draw_mark
 from ..theme import (
-    BG,
     CHROME_H,
     GOLD,
     HEIGHT,
     INK,
-    MARK_GREEN,
     MUTED,
     PRIMARY,
     TEXT,
@@ -33,6 +33,7 @@ from ..theme import (
     draw_chrome,
     font,
 )
+from . import oz_art
 
 LEVELS = {
     "pre": {
@@ -45,13 +46,13 @@ LEVELS = {
         "label": "Early reader",
         "blurb": "Sounds, word families, synonyms, and associations.",
         "goal": 8,
-        "skills": ("phonics", "rhyme", "category", "synonym", "association", "letter"),
+        "skills": ("phonics", "rhyme", "category", "synonym", "association", "letter", "spelling"),
     },
     "advanced": {
         "label": "Advanced reader",
         "blurb": "Synonyms, opposites, inference, and short reading.",
         "goal": 10,
-        "skills": ("synonym", "antonym", "inference", "category", "comprehension", "problem"),
+        "skills": ("synonym", "antonym", "inference", "category", "comprehension", "problem", "spelling"),
     },
 }
 
@@ -61,6 +62,73 @@ FRIEND_NAMES = {
     "scarecrow": "Scarecrow",
     "woodman": "Tin Woodman",
     "lion": "Cowardly Lion",
+}
+
+CHAPTER_IDS = (
+    "kansas",
+    "munchkin",
+    "corn",
+    "forest",
+    "lionwood",
+    "kalidah",
+    "poppy",
+    "gate",
+    "witch",
+    "south",
+)
+
+ACTIVITY_OF = {
+    "letter": "vocabulary",
+    "picture": "vocabulary",
+    "category": "vocabulary",
+    "synonym": "vocabulary",
+    "antonym": "vocabulary",
+    "association": "vocabulary",
+    "rhyme": "rhyming",
+    "phonics": "phonics",
+    "spelling": "spelling",
+    "inference": "comprehension",
+    "comprehension": "comprehension",
+    "problem": "directions",
+}
+
+STORIES = {
+    "kansas": "The prairie was gray, and the little house was gray. A cyclone spun across the sky. Dorothy held Toto and ran for the cellar, but the wind lifted the house into the air.",
+    "munchkin": "The house came down in a bright country. The Witch of the East was gone, and her silver shoes remained. The Good Witch of the North kissed Dorothy and pointed to the yellow brick road.",
+    "corn": "In a cornfield a stuffed man hung on a pole. The crows were not afraid of him. He wanted brains, so Dorothy lifted him down and the Scarecrow walked with her.",
+    "forest": "Rain had rusted a tin man in the forest. His axe was stuck in the air. Dorothy tipped an oilcan into his joints. The Tin Woodman wanted a heart.",
+    "lionwood": "A great lion sprang from the trees, then cried because he was a coward. He asked the Wizard for courage and joined the friends on the road.",
+    "kalidah": "The road broke at a ravine. The Tin Woodman chopped a tree for a bridge. Kalidahs, with heads like tigers and bodies like bears, ran behind them until the tree fell.",
+    "poppy": "A field of scarlet poppies sent out a sleepy smell. The Lion fell asleep. The Queen of the Field Mice and her people pulled a wagon and carried him out.",
+    "gate": "The Guardian of the Gate locked green spectacles on the travelers. Inside the Emerald City everything shone green. The Wizard would not help until the Wicked Witch of the West was gone.",
+    "witch": "The Wicked Witch of the West had one eye, a golden cap, and an umbrella. She sent wolves and bees. Dorothy threw a bucket of water, and the Witch melted away.",
+    "south": "The Wizard was a little old man from Omaha, a humbug behind a screen. He gave bran and pins, a silk heart, and a medal. Glinda, with red hair and a white gown, said the silver shoes knew the way home.",
+}
+
+REWARDS = {
+    "kansas": "cellar candle",
+    "munchkin": "silver shoes",
+    "corn": "straw hat",
+    "forest": "oilcan",
+    "lionwood": "courage medal",
+    "kalidah": "log bridge",
+    "poppy": "mouse wagon",
+    "gate": "green spectacles",
+    "witch": "golden cap",
+    "south": "way home",
+}
+
+MAP_POS = {
+    "kansas": (0.08, 0.72),
+    "munchkin": (0.18, 0.48),
+    "corn": (0.30, 0.66),
+    "forest": (0.40, 0.40),
+    "lionwood": (0.50, 0.62),
+    "kalidah": (0.60, 0.38),
+    "poppy": (0.70, 0.64),
+    "gate": (0.80, 0.42),
+    "witch": (0.88, 0.68),
+    "south": (0.78, 0.22),
 }
 
 
@@ -224,6 +292,30 @@ SCENES = [
             _spot("shoes", (0.78, 0.66, 0.16, 0.14), "shoes", "clothing", "oo", (), ("travel",)),
         ],
     },
+    {
+        "id": "kalidah",
+        "place": "The ravine",
+        "story": "A fallen tree was the only bridge, and the Kalidahs were close behind.",
+        "spots": [
+            _spot("log", (0.36, 0.62, 0.28, 0.14), "log", "thing", "og", (), ("bridge",), inference="The Woodman chopped it so the friends could cross."),
+            _spot("tree", (0.08, 0.36, 0.16, 0.32), "tree", "plant", "ee", ("tr",), ("forest",)),
+            _spot("wolf", (0.72, 0.48, 0.18, 0.2), "wolf", "animal", "ulf", (), ("wild",), synonym_of="beast"),
+            _spot("axe", (0.18, 0.62, 0.14, 0.18), "axe", "tool", "acks", ("short-a",), ("chop",)),
+            _spot("rope", (0.78, 0.7, 0.14, 0.14), "rope", "tool", "ope", ("long-o",), ("bridge",)),
+        ],
+    },
+    {
+        "id": "witch",
+        "place": "The witch's castle",
+        "story": "The Wicked Witch of the West had one eye and a golden cap. Water was her end.",
+        "spots": [
+            _spot("pail", (0.16, 0.62, 0.16, 0.18), "pail", "tool", "ail", ("ai",), ("water",), inference="Dorothy threw the water from it."),
+            _spot("hat", (0.4, 0.28, 0.14, 0.16), "hat", "clothing", "at", ("short-a",), ("wear",), synonym_of="cap"),
+            _spot("wolf", (0.66, 0.5, 0.16, 0.18), "wolf", "animal", "ulf", (), ("wild",)),
+            _spot("bee", (0.74, 0.24, 0.12, 0.12), "bee", "animal", "ee", (), ("sting",)),
+            _spot("key", (0.32, 0.66, 0.12, 0.14), "key", "tool", "ee", (), ("castle",)),
+        ],
+    },
 ]
 
 CHOICES = [
@@ -308,6 +400,36 @@ CHOICES = [
         "options": [("dog", True), ("brick", False), ("cup", False)],
         "why": "A dog is an animal. A brick and a cup are not.",
     },
+    {
+        "id": "seq-house",
+        "skill": "comprehension",
+        "activity": "sequence",
+        "levels": ("pre", "early", "advanced"),
+        "place": "Kansas",
+        "text": "Which happens first in the story?",
+        "options": [("The cyclone lifts the house", True), ("Dorothy meets the Wizard", False), ("The silver shoes take her home", False)],
+        "why": "The cyclone comes before the long walk to the city.",
+    },
+    {
+        "id": "sent-road",
+        "skill": "comprehension",
+        "activity": "sentence",
+        "levels": ("pre", "early", "advanced"),
+        "place": "The yellow road",
+        "text": "Finish the sentence: Dorothy followed the road of yellow ____.",
+        "options": [("bricks", True), ("buttons", False), ("clouds", False)],
+        "why": "The road is made of yellow bricks.",
+    },
+    {
+        "id": "dir-water",
+        "skill": "problem",
+        "activity": "directions",
+        "levels": ("pre", "early", "advanced"),
+        "place": "The castle",
+        "text": "The Witch is afraid of water. Follow the story: which thing does Dorothy throw?",
+        "options": [("pail", True), ("medal", False), ("book", False)],
+        "why": "She throws the water from a pail, and the Witch melts.",
+    },
 ]
 
 
@@ -331,6 +453,8 @@ def _matches(skill, spot, clue) -> bool:
         return clue in spot["associations"]
     if skill == "inference":
         return spot["inference"] == clue
+    if skill == "spelling":
+        return word == clue
     return False
 
 
@@ -352,6 +476,10 @@ def tasks_for(scene, level, rng):
     if "picture" in skills:
         spot = rng.choice(spots)
         add("picture", f"Bring me the word {spot['word']}.", "Click the picture that matches the word.", spot["word"])
+    if "spelling" in skills:
+        spot = rng.choice(spots)
+        spelled = "-".join(spot["word"])
+        add("spelling", f"Bring me the picture spelled {spelled}.", "Say each letter, then find the picture.", spot["word"])
     if "rhyme" in skills:
         for spot in spots:
             if not spot["rhyme"]:
@@ -416,7 +544,7 @@ class OzGame:
     title = "Zwiegnet Reading Adventures: Oz"
 
     def __init__(self, seed=None):
-        self.phase = "title"  # title, level, friend, play, wish
+        self.phase = "title"  # title, level, friend, play, map, wish
         self.seed = seed if seed is not None else random.randrange(1, 1_000_000_000)
         self.rng = random.Random(self.seed)
         self.level = None
@@ -430,11 +558,26 @@ class OzGame:
         self.feedback = "Press Enter to begin."
         self.wrong = 0
         self.skills_used = []
+        self.rewards = []
         self.buttons = []
+        self.anim = 0.0
+        self.read_aloud = True
+        self.large_text = False
+        self.sound = True
+        self.speech_t = 0.0
+        self.speech_i = 0
+        self.lion_free = False
+        self.map_return = "title"
         from ..classicui import MenuBar
         self.menu = MenuBar([
             ("Game", [
                 ("new", "New journey"),
+                ("map", "World map"),
+                (None, None),
+                ("aloud", "Read aloud"),
+                ("largetext", "Large text"),
+                ("sound", "Sound"),
+                (None, None),
                 ("exit", "Exit"),
             ]),
             ("Help", [("how", "How to play"), ("about", "About")]),
@@ -445,7 +588,7 @@ class OzGame:
         from ..settings import save
 
         save("oz", {
-            "phase": self.phase,
+            "phase": self.phase if self.phase != "map" else self.map_return,
             "level": self.level,
             "friend": self.friend,
             "bag": self.bag,
@@ -455,6 +598,10 @@ class OzGame:
             "skills_used": self.skills_used,
             "seed": self.seed,
             "feedback": self.feedback,
+            "rewards": self.rewards,
+            "read_aloud": self.read_aloud,
+            "large_text": self.large_text,
+            "sound": self.sound,
         })
 
     def _restore(self) -> None:
@@ -471,6 +618,10 @@ class OzGame:
         self.skills_used = list(data.get("skills_used") or [])
         self.phase = data.get("phase") or "play"
         self.feedback = data.get("feedback") or self.feedback
+        self.rewards = list(data.get("rewards") or [])
+        self.read_aloud = bool(data.get("read_aloud", True))
+        self.large_text = bool(data.get("large_text", False))
+        self.sound = bool(data.get("sound", True))
 
     def start_level(self, level: str, seed=None, persist=True) -> None:
         self.level = level
@@ -481,6 +632,8 @@ class OzGame:
         self.bag = []
         self.wrong = 0
         self.skills_used = []
+        self.rewards = []
+        self.lion_free = False
         self.selected = None
         self.feedback = "Choose who walks with you."
         self.phase = "friend"
@@ -489,29 +642,28 @@ class OzGame:
             self._persist()
 
     def _build_journey(self) -> None:
-        scenes = list(SCENES)
-        self.rng.shuffle(scenes)
+        by_id = {scene["id"]: scene for scene in SCENES}
+        chapters = [by_id[name] for name in CHAPTER_IDS if name in by_id][: self.goal]
         choices = choice_pool(self.level)
         self.rng.shuffle(choices)
         stops = []
-        scene_i = 0
         choice_i = 0
-        while len(stops) < self.goal:
-            use_choice = choices and (len(stops) % 3 == 2)
-            if use_choice:
+        for i, scene in enumerate(chapters):
+            if choices and i % 3 == 2:
                 item = dict(choices[choice_i % len(choices)])
-                item["kind"] = "choice"
-                stops.append(item)
                 choice_i += 1
+                item["kind"] = "choice"
+                item["scene"] = scene
+                item["activity"] = item.get("activity") or ACTIVITY_OF.get(item.get("skill"), "comprehension")
+                stops.append(item)
             else:
-                scene = scenes[scene_i % len(scenes)]
-                scene_i += 1
-                task = tasks_for(scene, self.level, self.rng)
-                task = dict(task)
+                task = dict(tasks_for(scene, self.level, self.rng))
                 task["scene"] = scene
+                task["activity"] = ACTIVITY_OF.get(task.get("skill"), "vocabulary")
                 stops.append(task)
         self.stops = stops
         self.index = 0
+        self.speech_i = 0
 
     def choose_friend(self, friend: str) -> None:
         self.friend = friend if friend in FRIENDS else "dorothy"
@@ -548,11 +700,28 @@ class OzGame:
                 self.skills_used.append(skill)
             self.feedback = f"{word} goes into the bag."
             self.selected = None
+            if self.sound:
+                tone(520, 90, 0.18)
             self._advance()
             return True
-        self.wrong += 1
-        self.feedback = f"{FRIEND_NAMES[self.friend]} says: {self.stop['hint']}"
+        hint = self.stop["hint"]
+        if self.friend == "lion" and not self.lion_free:
+            self.lion_free = True
+            hint = "The Lion steadies you. That miss does not count. " + hint
+        else:
+            self.wrong += 1
+            if self.friend == "dorothy":
+                rights = [s["word"] for s in self.stop["scene"]["spots"] if self.accepts(s["word"])]
+                if rights:
+                    hint = f"It starts with {rights[0][0].upper()}. " + hint
+            elif self.friend == "scarecrow":
+                hint = f"This is a {self.stop.get('activity', 'word')} puzzle. " + hint
+            elif self.friend == "woodman":
+                hint = "Listen to the story again. " + hint
+        self.feedback = f"{FRIEND_NAMES[self.friend]} says: {hint}"
         self.selected = None
+        if self.sound:
+            tone(180, 90, 0.15)
         return False
 
     def submit_choice(self, option_index: int) -> bool:
@@ -567,15 +736,29 @@ class OzGame:
             if skill not in self.skills_used:
                 self.skills_used.append(skill)
             self.feedback = f"{word} is right. {stop['why']}"
+            if self.sound:
+                tone(520, 90, 0.18)
             self._advance()
             return True
-        self.wrong += 1
-        self.feedback = f"{FRIEND_NAMES[self.friend]} says: look again at what the story needs."
+        if self.friend == "lion" and not self.lion_free:
+            self.lion_free = True
+            self.feedback = "The Lion steadies you. That miss does not count."
+        else:
+            self.wrong += 1
+            self.feedback = f"{FRIEND_NAMES[self.friend]} says: look again at what the story needs."
+            if self.sound:
+                tone(180, 90, 0.15)
         return False
 
     def _advance(self) -> None:
+        scene = (self.stop or {}).get("scene") or {}
+        reward = REWARDS.get(scene.get("id"))
+        if reward and reward not in self.rewards:
+            self.rewards.append(reward)
         self.index += 1
         self.selected = None
+        self.lion_free = False
+        self.speech_i = 0
         if len(self.bag) >= self.goal or self.index >= len(self.stops):
             self.phase = "wish"
         self._persist()
@@ -591,11 +774,28 @@ class OzGame:
             self.phase = "title"
             self.bag = []
             self.level = None
+            self.rewards = []
+            self._persist()
+        elif action == "map":
+            if self.phase != "map":
+                self.map_return = self.phase
+                self.phase = "map"
+            else:
+                self.phase = self.map_return or "title"
+        elif action == "aloud":
+            self.read_aloud = not self.read_aloud
+            self._persist()
+        elif action == "largetext":
+            self.large_text = not self.large_text
+            self._persist()
+        elif action == "sound":
+            self.sound = not self.sound
             self._persist()
         elif action == "how":
             self.menu.open_modal("How to play", [
                 ("noop", "Pick a reading level and a friend"),
-                ("noop", "Click a picture, then the word bag"),
+                ("noop", "Read the page, then bag the picture"),
+                ("noop", "1 2 3 answer a choice"),
                 ("close", "Close"),
             ])
         elif action == "about":
@@ -632,6 +832,9 @@ class OzGame:
             return None
         if self.phase == "wish" and event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
             self.__init__()
+            return None
+        if self.phase == "map" and event.type == pygame.KEYDOWN and event.key in (pygame.K_RETURN, pygame.K_SPACE):
+            self.phase = self.map_return or "title"
             return None
         if self.phase != "play":
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -679,38 +882,54 @@ class OzGame:
             for key, rect in self._friend_rects():
                 if rect.collidepoint(pos):
                     self.choose_friend(key)
+        elif self.phase == "map":
+            self.phase = self.map_return or "title"
 
     def update(self, dt):
+        self.anim += dt
+        if self.phase == "play" and self.read_aloud:
+            self.speech_t += dt
+            if self.speech_t > 0.42:
+                self.speech_t = 0
+                self.speech_i += 1
+                if self.sound:
+                    tone(340, 40, 0.08)
         return None
 
     def prepare_demo(self) -> None:
         self.rng = random.Random(2)
-        self.start_level("early")
-        self.choose_friend("scarecrow")
-        # Solve the first stop so the bag and the next prompt are both visible.
-        stop = self.stop
-        if stop and stop.get("kind") != "choice":
-            for spot in stop["scene"]["spots"]:
-                if self.accepts(spot["word"]):
-                    self.submit_word(spot["word"])
-                    break
-        stop = self.stop
-        if stop and stop.get("kind") != "choice":
-            self.selected = stop["scene"]["spots"][0]["word"]
-            self.feedback = f"{FRIEND_NAMES[self.friend]} says: click a picture, then drop the word in the bag."
+        self.start_level("early", seed=2, persist=False)
+        self.choose_friend("dorothy")
+        self._pose("poppy")
+        self.anim = 1.4
+        self.feedback = "Dorothy says: click a picture, then drop the word in the bag."
+        self.read_aloud = False
+
+    def _pose(self, scene_id: str) -> None:
+        for i, stop in enumerate(self.stops):
+            scene = stop.get("scene") or {}
+            if scene.get("id") == scene_id:
+                self.index = i
+                self.phase = "play"
+                return
+
 
     def draw_icon(self, surf, rect) -> None:
         rect = pygame.Rect(rect)
-        pygame.draw.rect(surf, (0, 0, 0), rect, border_radius=8)
-        pygame.draw.rect(surf, (20, 90, 40), rect.inflate(-16, -20), border_radius=4)
-        label = font(22, bold=True, mono=True).render("OZ", True, PRIMARY)
-        surf.blit(label, label.get_rect(center=rect.center))
+        pygame.draw.rect(surf, (12, 48, 28), rect, border_radius=8)
+        mark = pygame.Surface((rect.w, rect.h // 2), pygame.SRCALPHA)
+        draw_mark(mark, mark.get_rect())
+        surf.blit(mark, (rect.x, rect.y + 4))
+        who = oz_art.character("dorothy", "idle", 0, (rect.w - 16, rect.h // 2))
+        surf.blit(who, (rect.x + 8, rect.bottom - who.get_height() - 4))
 
     def _scene_rect(self):
-        return pygame.Rect(28, CHROME_H + 16, 700, 520)
+        top = CHROME_H + 28
+        height = HEIGHT - top - 36
+        return pygame.Rect(36, top, 620, height)
 
     def _bag_rect(self):
-        return pygame.Rect(760, CHROME_H + 250, 300, 220)
+        return pygame.Rect(700, CHROME_H + 360, 360, 210)
 
     def _spot_rects(self):
         stop = self.stop
@@ -731,218 +950,267 @@ class OzGame:
 
     def _choice_rects(self):
         rects = []
-        y = CHROME_H + 360
+        y = CHROME_H + 250
         for i in range(3):
-            rects.append(pygame.Rect(80 + i * 330, y, 300, 72))
+            rects.append(pygame.Rect(700, y + i * 54, 360, 48))
         return rects
 
     def _level_rects(self):
         keys = ("pre", "early", "advanced")
-        return [(key, pygame.Rect(260, 220 + i * 110, 580, 90)) for i, key in enumerate(keys)]
+        return [(key, pygame.Rect(180, 250 + i * 120, 740, 100)) for i, key in enumerate(keys)]
 
     def _friend_rects(self):
-        return [(key, pygame.Rect(80 + i * 250, 280, 220, 220)) for i, key in enumerate(FRIENDS)]
+        return [(key, pygame.Rect(40 + i * 265, 200, 250, 420)) for i, key in enumerate(FRIENDS)]
 
-    def _draw_object(self, surf, kind, rect) -> None:
-        pygame.draw.rect(surf, (255, 248, 220), rect, border_radius=8)
-        pygame.draw.rect(surf, INK, rect, 2, border_radius=8)
-        c = rect.center
-        if kind in ("hen", "bird", "crow"):
-            pygame.draw.ellipse(surf, (80, 80, 90) if kind != "hen" else (210, 170, 70), rect.inflate(-18, -16))
-            pygame.draw.polygon(surf, GOLD, [(rect.right - 16, c[1]), (rect.right - 4, c[1] - 4), (rect.right - 4, c[1] + 4)])
-        elif kind == "dog":
-            pygame.draw.ellipse(surf, (120, 80, 40), rect.inflate(-14, -16))
-            pygame.draw.circle(surf, (90, 60, 30), (rect.right - 16, rect.y + 16), 8)
-        elif kind in ("sun",):
-            pygame.draw.circle(surf, GOLD, c, min(rect.w, rect.h) // 3)
-        elif kind in ("tree", "stump", "fern", "wheat", "corn", "poppy", "flower", "rose", "petal"):
-            pygame.draw.rect(surf, (110, 70, 30), (c[0] - 4, c[1], 8, rect.h // 3))
-            pygame.draw.circle(surf, MARK_GREEN if kind != "poppy" else (200, 40, 60), (c[0], rect.y + 16), 12)
-        elif kind in ("shoes",):
-            pygame.draw.ellipse(surf, (190, 190, 200), (rect.x + 8, rect.centery, rect.w // 2, rect.h // 2))
-            pygame.draw.ellipse(surf, (190, 190, 200), (rect.centerx, rect.centery, rect.w // 2, rect.h // 2))
-        elif kind in ("pail", "oilcan", "basket"):
-            pygame.draw.rect(surf, (70, 120, 160), rect.inflate(-16, -14), border_radius=4)
-        else:
-            pygame.draw.circle(surf, (90, 140, 180), c, min(rect.w, rect.h) // 4)
+    def _text_size(self, size):
+        return size + (6 if self.large_text else 0)
 
-    def _draw_scene_art(self, surf, scene) -> None:
-        panel = self._scene_rect()
-        sky = {
-            "kansas": (186, 206, 214),
-            "cyclone": (70, 78, 110),
-            "poppy": (150, 196, 150),
-            "gate": (36, 130, 78),
-            "throne": (24, 110, 64),
-            "south": (214, 170, 196),
-            "corn": (150, 196, 230),
-            "forest": (120, 160, 110),
-            "river": (120, 180, 220),
-        }.get(scene["id"], (130, 186, 230))
-        pygame.draw.rect(surf, sky, panel)
-        pygame.draw.rect(surf, (40, 24, 12), panel, 6)
-        for i in range(8):
-            pygame.draw.circle(surf, (255, 255, 255), (panel.x + 40 + i * 80, panel.y + 36 + (i % 3) * 8), 16)
-        ground = pygame.Rect(panel.x, panel.bottom - 110, panel.w, 110)
-        pygame.draw.rect(surf, (64, 150, 52), ground)
-        pygame.draw.rect(surf, (40, 110, 36), (panel.x, panel.bottom - 28, panel.w, 28))
-        if scene["id"] in ("road", "munchkin", "corn", "gate"):
-            pygame.draw.rect(surf, (230, 190, 40), (panel.x + 30, panel.bottom - 58, panel.w - 60, 26))
-            for i in range(12):
-                pygame.draw.rect(surf, (190, 140, 20), (panel.x + 36 + i * ((panel.w - 70) // 12), panel.bottom - 54, 18, 18), 1)
-        if scene["id"] == "cyclone":
-            pygame.draw.arc(surf, (40, 40, 60), panel.inflate(-80, -80), 0.4, 5.5, 18)
-        if scene["id"] in ("forest", "lionwood"):
-            for i in range(5):
-                tx = panel.x + 40 + i * 120
-                pygame.draw.rect(surf, (90, 60, 30), (tx, panel.centery, 14, 90))
-                pygame.draw.circle(surf, (30, 110, 40), (tx + 7, panel.centery), 28)
-        title = font(22, bold=True).render(scene["place"], True, (20, 16, 8))
-        banner = title.get_rect(topleft=(panel.x + 16, panel.y + 10)).inflate(16, 8)
-        pygame.draw.rect(surf, (255, 244, 210), banner)
-        pygame.draw.rect(surf, (40, 24, 12), banner, 2)
-        surf.blit(title, (panel.x + 24, panel.y + 14))
+    def _story_words(self, scene):
+        text = STORIES.get(scene["id"], scene.get("story", ""))
+        return text.split()
 
     def draw(self, surf) -> None:
-        surf.fill((8, 12, 10))
-        draw_chrome(surf, self.title, "Point and select   Enter confirms   Esc menu")
+        surf.fill((18, 12, 8))
+        draw_chrome(surf, self.title, "Enter confirms    Esc menu")
         if self.phase == "title":
             self._draw_title(surf)
         elif self.phase == "level":
             self._draw_levels(surf)
         elif self.phase == "friend":
             self._draw_friends(surf)
+        elif self.phase == "map":
+            self._draw_map(surf)
         elif self.phase == "wish":
             self._draw_wish(surf)
         else:
             self._draw_play(surf)
-        prompt = font(18, mono=True).render("C:\\OZ>", True, PRIMARY)
-        surf.blit(prompt, (28, HEIGHT - 36))
-        self.menu.draw(surf)
+        checked = set()
+        if self.read_aloud:
+            checked.add("aloud")
+        if self.large_text:
+            checked.add("largetext")
+        if self.sound:
+            checked.add("sound")
+        self.menu.draw(surf, checked=checked)
+
+    def _blit_party(self, surf, panel) -> None:
+        frame = int(self.anim * 3) % 2
+        pose = "walk"
+        spots = [
+            ("dorothy", (64, 88)),
+            ("toto", (48, 36)),
+            ("scarecrow", (64, 88)),
+            ("woodman", (64, 88)),
+            ("lion", (96, 72)),
+        ]
+        x = panel.x + 16
+        base = panel.bottom - 8
+        for who, size in spots:
+            if who != "toto" and who != self.friend and who != "dorothy":
+                pose_name = "idle"
+            else:
+                pose_name = "cheer" if who == self.friend else pose
+            image = oz_art.character(who, pose_name, frame, size)
+            surf.blit(image, (x, base - image.get_height()))
+            x += image.get_width() + 8
 
     def _draw_title(self, surf) -> None:
-        big = font(54, bold=True, mono=True).render("READING ADVENTURES", True, PRIMARY)
-        sub = font(28, mono=True).render("ZWIEGNET  :  OZ", True, GOLD)
-        body = font(20).render("Collect words for the Wizard. A wish is waiting.", True, TEXT)
+        bg = oz_art.scene("road", self.anim, (WIDTH, HEIGHT - CHROME_H))
+        surf.blit(bg, (0, CHROME_H))
+        mark = pygame.Surface((140, 78), pygame.SRCALPHA)
+        draw_mark(mark, mark.get_rect())
+        surf.blit(mark, (WIDTH // 2 - 70, 96))
+        band = pygame.Surface((780, 160), pygame.SRCALPHA)
+        band.fill((8, 20, 16, 150))
+        surf.blit(band, (WIDTH // 2 - 390, 176))
+        big = font(48, bold=True).render("Reading Adventures", True, PRIMARY)
+        sub = font(28, bold=True).render("Zwiegnet  ·  Oz", True, GOLD)
+        surf.blit(big, big.get_rect(center=(WIDTH // 2, 220)))
+        surf.blit(sub, sub.get_rect(center=(WIDTH // 2, 268)))
+        body = font(20).render("Read the road. Fill the word bag. The Wizard keeps a promise.", True, (244, 236, 214))
+        surf.blit(body, body.get_rect(center=(WIDTH // 2, 312)))
         dos = font(18, mono=True).render("C:\\OZ> oz", True, PRIMARY)
-        surf.blit(big, big.get_rect(center=(WIDTH // 2, 240)))
-        surf.blit(sub, sub.get_rect(center=(WIDTH // 2, 300)))
-        surf.blit(body, body.get_rect(center=(WIDTH // 2, 380)))
-        surf.blit(dos, dos.get_rect(center=(WIDTH // 2, 460)))
-        hint = font(18).render("Enter or click to choose a reading level", True, MUTED)
-        surf.blit(hint, hint.get_rect(center=(WIDTH // 2, 520)))
+        surf.blit(dos, dos.get_rect(center=(WIDTH // 2, 348)))
+        hint = font(18).render("Enter or click to choose a reading level", True, (230, 224, 200))
+        surf.blit(hint, hint.get_rect(center=(WIDTH // 2, 390)))
+        self._blit_party(surf, pygame.Rect(0, HEIGHT - 200, WIDTH, 180))
 
     def _draw_levels(self, surf) -> None:
-        head = font(32, bold=True).render("Who is reading?", True, PRIMARY)
-        surf.blit(head, (260, 150))
+        bg = oz_art.scene("munchkin", self.anim, (WIDTH, HEIGHT - CHROME_H))
+        surf.blit(bg, (0, CHROME_H))
+        head = font(32, bold=True).render("Who is reading?", True, (255, 248, 220))
+        surf.blit(head, (180, 160))
         for key, rect in self._level_rects():
             info = LEVELS[key]
-            pygame.draw.rect(surf, (16, 32, 28), rect, border_radius=8)
-            pygame.draw.rect(surf, PRIMARY, rect, 2, border_radius=8)
-            label = font(24, bold=True).render(info["label"], True, PRIMARY)
-            blurb = font(18).render(info["blurb"], True, TEXT)
-            goal = font(16).render(f"{info['goal']} words for the wish", True, MUTED)
-            surf.blit(label, (rect.x + 16, rect.y + 12))
-            surf.blit(blurb, (rect.x + 16, rect.y + 44))
-            surf.blit(goal, (rect.right - 220, rect.y + 16))
+            oz_art.parchment(surf, rect)
+            label = font(24, bold=True).render(info["label"], True, (40, 70, 36))
+            blurb = font(18).render(info["blurb"], True, INK)
+            goal = font(16).render(f"{info['goal']} chapters", True, (90, 60, 30))
+            surf.blit(label, (rect.x + 18, rect.y + 14))
+            surf.blit(blurb, (rect.x + 18, rect.y + 50))
+            surf.blit(goal, (rect.right - 180, rect.y + 18))
 
     def _draw_friends(self, surf) -> None:
-        head = font(28, bold=True).render("Choose a friend to carry the bag", True, PRIMARY)
-        surf.blit(head, (80, 160))
+        bg = oz_art.scene("road", self.anim, (WIDTH, HEIGHT - CHROME_H))
+        surf.blit(bg, (0, CHROME_H))
+        head = font(28, bold=True).render("Choose a friend to carry the bag", True, (255, 248, 220))
+        surf.blit(head, (40, 120))
         for key, rect in self._friend_rects():
-            pygame.draw.rect(surf, (16, 32, 28), rect, border_radius=8)
-            pygame.draw.rect(surf, GOLD, rect, 2, border_radius=8)
-            self._portrait(surf, key, rect.inflate(-40, -70))
-            name = font(18, bold=True).render(FRIEND_NAMES[key], True, TEXT)
-            surf.blit(name, name.get_rect(midbottom=(rect.centerx, rect.bottom - 12)))
+            oz_art.parchment(surf, rect)
+            well = pygame.Rect(rect.x + 12, rect.y + 12, rect.w - 24, rect.h - 72)
+            pygame.draw.rect(surf, (214, 196, 150), well, border_radius=6)
+            pose = "idle"
+            frame = int(self.anim * 2) % 2
+            image = oz_art.character(key, pose, frame, (well.w - 8, well.h - 8))
+            dest = image.get_rect(midbottom=(well.centerx, well.bottom - 4))
+            clip = surf.get_clip()
+            surf.set_clip(well)
+            surf.blit(image, dest)
+            if key == "dorothy":
+                toto = oz_art.character("toto", "idle", frame, (70, 52))
+                surf.blit(toto, (well.x + 8, well.bottom - toto.get_height() - 4))
+            surf.set_clip(clip)
+            bar = pygame.Rect(rect.x + 8, rect.bottom - 52, rect.w - 16, 40)
+            pygame.draw.rect(surf, (48, 32, 18), bar, border_radius=6)
+            name = font(18, bold=True).render(FRIEND_NAMES[key], True, (255, 244, 210))
+            surf.blit(name, name.get_rect(center=bar.center))
 
-    def _portrait(self, surf, who, rect) -> None:
-        rect = pygame.Rect(rect)
-        pygame.draw.circle(surf, (230, 200, 160), (rect.centerx, rect.y + 28), 22)
-        if who == "scarecrow":
-            pygame.draw.rect(surf, (150, 110, 40), (rect.centerx - 24, rect.y + 48, 48, 40))
-            pygame.draw.rect(surf, GOLD, (rect.centerx - 28, rect.y + 4, 56, 10))
-        elif who == "woodman":
-            pygame.draw.rect(surf, (180, 190, 200), (rect.centerx - 22, rect.y + 46, 44, 46))
-            pygame.draw.polygon(surf, (160, 170, 180), [(rect.centerx, rect.y - 4), (rect.centerx - 16, rect.y + 24), (rect.centerx + 16, rect.y + 24)])
-        elif who == "lion":
-            pygame.draw.ellipse(surf, (200, 140, 40), (rect.x, rect.y + 30, rect.w, rect.h - 20))
-            pygame.draw.circle(surf, (180, 110, 30), (rect.centerx, rect.y + 36), 20)
-        else:
-            pygame.draw.rect(surf, (70, 110, 170), (rect.centerx - 20, rect.y + 48, 40, 36))
+    def _draw_map(self, surf) -> None:
+        bg = oz_art.scene("road", self.anim, (WIDTH, HEIGHT - CHROME_H))
+        surf.blit(bg, (0, CHROME_H))
+        board = pygame.Rect(80, 120, WIDTH - 160, HEIGHT - 200)
+        oz_art.parchment(surf, board)
+        title = font(28, bold=True).render("The yellow brick road", True, (40, 70, 36))
+        surf.blit(title, (board.x + 24, board.y + 16))
+        points = []
+        for name in CHAPTER_IDS:
+            px, py = MAP_POS[name]
+            points.append((board.x + int(px * (board.w - 80)) + 40, board.y + int(py * (board.h - 80)) + 50))
+        if len(points) > 1:
+            pygame.draw.lines(surf, (196, 150, 40), False, points, 8)
+        seen = self.index
+        for i, name in enumerate(CHAPTER_IDS):
+            pos = points[i]
+            here = i == seen and self.phase != "title"
+            color = (20, 120, 48) if i < seen else ((220, 180, 40) if here or i == 0 else (120, 90, 50))
+            pygame.draw.circle(surf, (40, 24, 12), pos, 16)
+            pygame.draw.circle(surf, color, pos, 12)
+            label = font(14, bold=True).render(name, True, INK)
+            surf.blit(label, (pos[0] + 16, pos[1] - 8))
+        hint = font(18).render("Enter returns to the page", True, (90, 60, 30))
+        surf.blit(hint, (board.x + 24, board.bottom - 36))
 
     def _draw_play(self, surf) -> None:
         stop = self.stop
         if not stop:
             return
-        if stop.get("kind") == "choice":
-            self._draw_choice(surf, stop)
-        else:
-            scene = stop["scene"]
-            self._draw_scene_art(surf, scene)
+        frame_rect = pygame.Rect(16, CHROME_H + 8, WIDTH - 32, HEIGHT - CHROME_H - 20)
+        oz_art.storybook(surf, frame_rect)
+        scene = stop.get("scene") or {"id": "road", "place": stop.get("place", ""), "story": stop.get("text", "")}
+        panel = self._scene_rect()
+        art = oz_art.scene(scene.get("id", "road"), self.anim, (panel.w, panel.h))
+        surf.blit(art, panel.topleft)
+        pygame.draw.rect(surf, (92, 58, 32), panel, 3)
+        if stop.get("kind") != "choice":
             for spot, rect in self._spot_rects():
-                self._draw_object(surf, spot["kind"], rect)
+                image = oz_art.prop(spot["kind"], (min(72, rect.w), min(72, rect.h)))
+                dest = image.get_rect(center=rect.center)
+                surf.blit(image, dest)
                 if self.selected == spot["word"]:
+                    pygame.draw.ellipse(surf, GOLD, dest.inflate(8, 8), 3)
                     chip = font(18, bold=True).render(spot["word"], True, INK)
-                    bubble = chip.get_rect(midbottom=(rect.centerx, rect.top - 4)).inflate(12, 8)
+                    bubble = chip.get_rect(midbottom=(dest.centerx, dest.top - 2)).inflate(12, 6)
                     pygame.draw.rect(surf, (255, 248, 220), bubble, border_radius=6)
                     surf.blit(chip, chip.get_rect(center=bubble.center))
-            story = font(16).render(scene["story"], True, INK)
-            surf.blit(story, (self._scene_rect().x + 12, self._scene_rect().bottom - 28))
-        self._draw_bag(surf, stop)
+        self._blit_party(surf, panel)
+        page = pygame.Rect(panel.right + 16, panel.y, frame_rect.right - panel.right - 36, panel.h)
+        oz_art.parchment(surf, page)
+        place = font(self._text_size(22), bold=True).render(scene.get("place", stop.get("place", "")), True, (40, 70, 36))
+        surf.blit(place, (page.x + 16, page.y + 12))
+        activity = stop.get("activity", "vocabulary")
+        badge = font(14, bold=True).render(activity, True, (120, 48, 36))
+        surf.blit(badge, (page.x + 16, page.y + 40))
+        words = self._story_words(scene) if stop.get("kind") != "choice" else stop.get("text", "").split()
+        self._draw_words(surf, words, page.x + 16, page.y + 64, page.w - 32)
+        if stop.get("kind") == "choice":
+            for i, (rect, (word, _ok)) in enumerate(zip(self._choice_rects(), stop["options"])):
+                pygame.draw.rect(surf, (255, 248, 220), rect, border_radius=8)
+                pygame.draw.rect(surf, (40, 90, 48), rect, 2, border_radius=8)
+                label = font(18, bold=True).render(f"{i + 1}.  {word}", True, INK)
+                surf.blit(label, label.get_rect(center=rect.center))
+        else:
+            prompt = stop.get("prompt", "")
+            self._wrap(surf, prompt, font(self._text_size(18), bold=True), (20, 90, 40), pygame.Rect(page.x + 12, page.y + 230, page.w - 24, 90), page.x + 16, page.y + 230)
+        self._wrap(surf, self.feedback, font(self._text_size(15)), INK, pygame.Rect(page.x + 12, page.y + 320, page.w - 24, 80), page.x + 16, page.y + 320)
+        if stop.get("kind") != "choice":
+            self._draw_bag(surf, stop, page)
 
-    def _draw_choice(self, surf, stop) -> None:
-        panel = pygame.Rect(28, CHROME_H + 16, WIDTH - 56, 300)
-        pygame.draw.rect(surf, (230, 240, 220), panel, border_radius=8)
-        place = font(20, bold=True).render(stop["place"], True, INK)
-        surf.blit(place, (panel.x + 16, panel.y + 12))
-        self._wrap(surf, stop["text"], font(22), INK, panel.inflate(-32, -70), panel.x + 16, panel.y + 48)
-        for i, (rect, (word, _ok)) in enumerate(zip(self._choice_rects(), stop["options"])):
-            pygame.draw.rect(surf, (255, 248, 220), rect, border_radius=8)
-            pygame.draw.rect(surf, PRIMARY, rect, 2, border_radius=8)
-            label = font(24, bold=True).render(f"{i + 1}.  {word}", True, INK)
-            surf.blit(label, label.get_rect(center=rect.center))
+    def _draw_words(self, surf, words, x, y, width) -> None:
+        face = font(self._text_size(18))
+        cursor = x
+        line_y = y
+        lit = self.speech_i % max(1, len(words)) if self.read_aloud else -1
+        for i, word in enumerate(words):
+            chunk = word + " "
+            if cursor + face.size(chunk)[0] > x + width:
+                cursor = x
+                line_y += face.get_linesize()
+            if i == lit:
+                rect = pygame.Rect(cursor - 2, line_y - 1, face.size(word)[0] + 4, face.get_linesize())
+                pygame.draw.rect(surf, (240, 196, 70), rect, border_radius=3)
+            surf.blit(face.render(word, True, INK), (cursor, line_y))
+            cursor += face.size(chunk)[0]
 
-    def _draw_bag(self, surf, stop) -> None:
-        rect = self._bag_rect()
-        pygame.draw.ellipse(surf, (120, 78, 36), rect)
-        pygame.draw.ellipse(surf, MARK_GREEN, rect, 3)
-        title = font(20, bold=True).render(f"Word bag  {len(self.bag)}/{self.goal}", True, (255, 248, 220))
-        surf.blit(title, (rect.x + 16, rect.y + 16))
-        y = rect.y + 52
-        for word in self.bag[-8:]:
-            chip = font(18, bold=True).render(word, True, INK)
-            bubble = pygame.Rect(rect.x + 20, y, chip.get_width() + 16, 26)
+    def _draw_bag(self, surf, stop, page) -> None:
+        rect = pygame.Rect(page.x + 16, page.bottom - 150, page.w - 32, 136)
+        image = oz_art.bag_sprite((90, 78))
+        surf.blit(image, (rect.x, rect.y))
+        title = font(16, bold=True).render(f"Word bag  {len(self.bag)}/{self.goal}", True, (48, 32, 18))
+        surf.blit(title, (rect.x + 100, rect.y + 4))
+        y = rect.y + 28
+        x = rect.x + 100
+        for word in self.bag[-6:]:
+            chip = font(15, bold=True).render(word, True, INK)
+            bubble = pygame.Rect(x, y, chip.get_width() + 12, 22)
+            if bubble.right > rect.right:
+                break
             pygame.draw.rect(surf, (255, 248, 220), bubble, border_radius=6)
-            surf.blit(chip, (bubble.x + 8, bubble.y + 2))
-            y += 30
-        prompt = stop["prompt"] if stop.get("kind") != "choice" else "Choose the word that solves the scene."
-        self._wrap(surf, prompt, font(20, bold=True), PRIMARY, pygame.Rect(750, CHROME_H + 16, 320, 120), 756, CHROME_H + 20)
-        self._wrap(surf, self.feedback, font(16), TEXT, pygame.Rect(750, CHROME_H + 130, 320, 100), 756, CHROME_H + 140)
+            surf.blit(chip, (bubble.x + 6, bubble.y + 2))
+            x = bubble.right + 6
+        if self.rewards:
+            earned = font(14).render("Items: " + ", ".join(self.rewards[-3:]), True, (90, 60, 30))
+            surf.blit(earned, (rect.x + 100, rect.bottom - 22))
         if self.drag:
-            chip = font(20, bold=True).render(self.drag["word"], True, INK)
+            chip = font(18, bold=True).render(self.drag["word"], True, INK)
             pos = self.drag["pos"]
             bubble = chip.get_rect(center=pos).inflate(16, 10)
             pygame.draw.rect(surf, (255, 248, 220), bubble, border_radius=6)
             surf.blit(chip, chip.get_rect(center=pos))
 
     def _draw_wish(self, surf) -> None:
-        head = font(36, bold=True).render("The Wizard keeps his promise", True, GOLD)
-        surf.blit(head, head.get_rect(center=(WIDTH // 2, 160)))
+        bg = oz_art.scene("south", self.anim, (WIDTH, HEIGHT - CHROME_H))
+        surf.blit(bg, (0, CHROME_H))
+        card = pygame.Rect(160, 140, WIDTH - 320, 460)
+        oz_art.parchment(surf, card)
+        head = font(32, bold=True).render("The Wizard keeps his promise", True, (120, 72, 24))
+        surf.blit(head, head.get_rect(center=(card.centerx, card.y + 36)))
+        for i, who in enumerate(("scarecrow", "woodman", "lion", "glinda")):
+            image = oz_art.character(who, "cheer", int(self.anim * 2) % 2, (100, 120))
+            surf.blit(image, (card.x + 30 + i * 140, card.y + 70))
         lines = [
-            "You filled the word bag.",
+            "The word bag is full.",
             "Dorothy's silver shoes know the way to Kansas.",
-            "The Scarecrow has new ideas, the Woodman a heart,",
+            "The Scarecrow has new ideas, the Woodman a silk heart,",
             "and the Lion a medal of courage.",
             f"Reading score {self.score()}    misses {self.wrong}",
             "Skills: " + ", ".join(self.skills_used),
             "Enter plays again.",
         ]
-        y = 230
+        y = card.y + 220
         for line in lines:
-            img = font(22).render(line, True, TEXT)
-            surf.blit(img, img.get_rect(center=(WIDTH // 2, y)))
-            y += 36
+            img = font(20).render(line, True, INK)
+            surf.blit(img, img.get_rect(center=(card.centerx, y)))
+            y += 30
 
     def _wrap(self, surf, text, face, color, bounds, x, y) -> None:
         words = text.split()

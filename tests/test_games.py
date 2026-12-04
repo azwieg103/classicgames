@@ -112,8 +112,13 @@ class RodentTests(unittest.TestCase):
 
     def test_every_level_has_a_mouse_and_a_cat(self):
         game = Rodent()
-        for index in range(6):
+        from classicgames.games.rodent_levels import LEVELS
+
+        self.assertEqual(len(LEVELS), 50)
+        for index in range(50):
             game.load_level(index)
+            self.assertEqual(len(game.grid), 23)
+            self.assertTrue(all(len(row) == 23 for row in game.grid))
             self.assertIsNotNone(game.mouse)
             self.assertGreaterEqual(len(game.cats), 1)
 
@@ -146,6 +151,19 @@ class OzTests(unittest.TestCase):
         a.start_level("advanced")
         b.start_level("advanced")
         self.assertEqual(len(a.stops), len(b.stops))
+
+    def test_chapters_follow_the_book(self):
+        from classicgames.games.oz import ACTIVITY_OF, CHAPTER_IDS, STORIES
+
+        self.assertGreaterEqual(len(CHAPTER_IDS), 10)
+        for name in ("kansas", "munchkin", "corn", "forest", "lionwood", "kalidah", "poppy", "gate", "witch", "south"):
+            self.assertIn(name, CHAPTER_IDS)
+            self.assertGreater(len(STORIES[name].split()), 12)
+        game = OzGame(seed=3)
+        game.start_level("advanced")
+        activities = {stop.get("activity") for stop in game.stops}
+        self.assertTrue(activities & set(ACTIVITY_OF.values()))
+        self.assertEqual(game.stops[0]["scene"]["id"], "kansas")
 
 
 class WestwardTests(unittest.TestCase):

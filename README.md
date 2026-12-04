@@ -39,6 +39,14 @@ These games are not affiliated with Microsoft, MECC, Davidson & Associates, or M
 
 ![Zwiegnet Reading Adventures: Oz](docs/screenshots/oz.png)
 
+![Oz title](docs/screenshots/oz-title.png)
+
+![Oz friends](docs/screenshots/oz-friends.png)
+
+![Oz Kansas](docs/screenshots/oz-kansas.png)
+
+![Emerald City](docs/screenshots/oz-emerald.png)
+
 ### Westward Trail
 
 ![Westward Trail](docs/screenshots/westward.png)
@@ -70,13 +78,13 @@ The RPM is built in an AlmaLinux 10 container. It is noarch and depends on `pyth
 ```bash
 sudo dnf install -y epel-release
 sudo crb enable
-sudo dnf install ./classicgames-1.2.1-ZWIEGNET.1.el10.noarch.rpm
+sudo dnf install ./classicgames-1.3.0-ZWIEGNET.1.el10.noarch.rpm
 classicgames
 oz
 man classicgames
 ```
 
-The release tag looks like `classicgames-1.2.1-ZWIEGNET.1.el10`. Later builds of the same version increment the ZWIEGNET number (`ZWIEGNET.2.el10`, and so on). The same release also carries the source RPM and the Windows zip.
+The release tag looks like `classicgames-1.3.0-ZWIEGNET.1.el10`. Later builds of the same version increment the ZWIEGNET number (`ZWIEGNET.2.el10`, and so on). The same release also carries the source RPM and the Windows zip.
 
 Vendor and packager are Zwiegnet. There is no warranty.
 
@@ -100,6 +108,10 @@ A push to `main` runs `.github/workflows/build-rpm.yml`. One job builds and test
 After installation, search the application menu for Minesweeper, Solitaire, Pinball, Space Cadet, Rodent's Revenge, Oz, or Oregon Trail. Each game has its own `.desktop` file and command. Settings are stored per game in `~/.config/classicgames/<game>` on Linux (`$XDG_CONFIG_HOME` when that is set) and in `%APPDATA%\Zwiegnet\ClassicGames\<game>` on Windows.
 
 ## Changelog
+
+### 1.3.0
+
+Zwiegnet Reading Adventures: Oz now follows the book from the Kansas cyclone to Glinda and home, with a world map, a story page, read-aloud, and eight activity types. The friends, Toto, the Witch, the Wizard, and Glinda are illustrated sprites, and each place is a painted scene. Rodent's Revenge is a 23 by 23 pantry with 50 levels, a clock, lives, yarn, traps, sinkholes, and speed settings. The design notes are in `docs/oz/GAME_DESIGN.md` and `docs/rodent/GAME_DESIGN.md`.
 
 ### 1.2.1
 

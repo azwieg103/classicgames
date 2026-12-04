@@ -44,6 +44,24 @@ def main() -> None:
         path = os.path.join(out, f"{name}.png")
         pygame.image.save(screen, path)
         print(path)
+    oz = OzGame(seed=4)
+    oz.read_aloud = False
+    oz.sound = False
+    oz.phase = "title"
+    oz.anim = 1.2
+    oz.draw(screen)
+    pygame.image.save(screen, os.path.join(out, "oz-title.png"))
+    oz.start_level("early", seed=4, persist=False)
+    oz.phase = "friend"
+    oz.draw(screen)
+    pygame.image.save(screen, os.path.join(out, "oz-friends.png"))
+    oz.choose_friend("dorothy")
+    for scene_id, filename in (("kansas", "oz-kansas.png"), ("gate", "oz-emerald.png"), ("poppy", "oz-poppy.png")):
+        oz._pose(scene_id)
+        oz.anim = 1.6
+        oz.draw(screen)
+        pygame.image.save(screen, os.path.join(out, filename))
+        print(os.path.join(out, filename))
 
 
 if __name__ == "__main__":

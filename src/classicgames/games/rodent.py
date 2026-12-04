@@ -7,26 +7,23 @@ Sprites are drawn in code.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import pygame
 
 from ..theme import (
-    BG,
-    BG_CODE,
-    BORDER,
-    CHROME_H,
     GOLD,
     HEIGHT,
-    MARK_GREEN,
     MUTED,
     PRIMARY,
     TEXT,
     WIDTH,
-    draw_chrome,
     draw_panel,
     font,
 )
+from .rodent_art import sprite
+from .rodent_levels import LEVELS
 
 DIRS = {
     "up": (-1, 0),
@@ -35,84 +32,6 @@ DIRS = {
     "right": (0, 1),
 }
 
-LEVELS = [
-    {
-        "name": "First pocket",
-        "cat_every": 99,
-        "rows": [
-            "#######",
-            "#M..B.#",
-            "##.B.C#",
-            "####.##",
-            "#######",
-        ],
-    },
-    {
-        "name": "Yarn in the hall",
-        "cat_every": 2,
-        "rows": [
-            "##########",
-            "#M..Y....#",
-            "#..BB..C.#",
-            "#....##..#",
-            "#........#",
-            "##########",
-        ],
-    },
-    {
-        "name": "Spring the trap",
-        "cat_every": 2,
-        "rows": [
-            "###########",
-            "#M..T.....#",
-            "#.BB..C...#",
-            "#....##.Y.#",
-            "#.........#",
-            "###########",
-        ],
-    },
-    {
-        "name": "Two hunters",
-        "cat_every": 2,
-        "rows": [
-            "############",
-            "#M..B....C.#",
-            "#....BB....#",
-            "#..Y....C..#",
-            "#..........#",
-            "#....##....#",
-            "############",
-        ],
-    },
-    {
-        "name": "Corner the pair",
-        "cat_every": 3,
-        "rows": [
-            "############",
-            "#M.........#",
-            "#.BBB......#",
-            "#....#..C..#",
-            "#....#.....#",
-            "#..Y....C..#",
-            "#..........#",
-            "############",
-        ],
-    },
-    {
-        "name": "Full pantry",
-        "cat_every": 2,
-        "rows": [
-            "#############",
-            "#M..B...T...#",
-            "#....BB.....#",
-            "#..C....Y.C.#",
-            "#....##.....#",
-            "#.B......B..#",
-            "#...........#",
-            "#############",
-        ],
-    },
-]
 
 
 @dataclass
@@ -158,6 +77,9 @@ class Rodent:
         scale = {"slow": 2, "normal": 1, "fast": 1}[getattr(self, "speed", "normal")]
         self.cat_every = spec["cat_every"] * scale if self.speed != "fast" else max(1, spec["cat_every"] // 2)
         self.name_level = spec["name"]
+        self.clock_max = float(spec.get("seconds", 80))
+        self.clock = self.clock_max
+        self.facing = "right"
         self.grid = [list(row) for row in spec["rows"]]
         self.rows = len(self.grid)
         self.cols = len(self.grid[0])
@@ -203,8 +125,15 @@ class Rodent:
     def is_trapped(self, cat: Cat) -> bool:
         for dr, dc in DIRS.values():
             rr, cc = cat.r + dr, cat.c + dc
-            if not self.blocked(rr, cc, ignore=cat):
-                return False
+            if not self.inside(rr, cc):
+                continue
+            cell = self.grid[rr][cc]
+            if cell in ("#", "B", "T", "S"):
+                continue
+            other = self.cat_at(rr, cc)
+            if other is not None and other is not cat:
+                continue
+            return False
         return True
 
     def trap_cats(self) -> None:
@@ -245,7 +174,7 @@ class Rodent:
     def move_cats(self) -> None:
         if self.cat_every <= 0 or self.turns % self.cat_every != 0:
             return
-        for cat in self.cats:
+        for cat in list(self.cats):
             if cat.tangle:
                 cat.tangle -= 1
                 continue
@@ -253,10 +182,16 @@ class Rodent:
             if step is None:
                 continue
             r, c = step
-            if self.grid[r][c] == "Y":
+            cell = self.grid[r][c]
+            if cell == "Y":
                 self.grid[r][c] = "."
                 cat.tangle = 3
                 self.note = "The yarn tangles a cat."
+            elif cell in ("T", "S"):
+                self.cats.remove(cat)
+                self.score += 25
+                self.note = "A cat springs the trap." if cell == "T" else "A cat drops into the sinkhole."
+                continue
             cat.r, cat.c = r, c
 
     def lose_life(self) -> None:
@@ -278,7 +213,7 @@ class Rodent:
             return
         if any("+" in row for row in self.grid):
             return
-        self.score += 200
+        self.score += 200 + int(self.clock)
         if self.level_index + 1 >= len(LEVELS):
             self.phase = "cleared"
             self.note = "Every pantry is quiet."
@@ -306,17 +241,33 @@ class Rodent:
                 self.grid[br][bc] = "."
                 dest = "."
                 self.note = "The block springs the trap."
+            elif dest == "S" and cell == "B":
+                self.grid[nr][nc] = "."
+                self.grid[br][bc] = "."
+                self.mouse = (nr, nc)
+                self.facing = direction
+                self.turns += 1
+                self.note = "The crate fills the sinkhole."
+                self.move_cats()
+                self.trap_cats()
+                if self.phase == "play" and self.cat_at(*self.mouse):
+                    self.lose_life()
+                    return
+                self.check_win()
+                return
             if dest not in (".",):
                 return
             self.grid[nr][nc] = "."
             self.grid[br][bc] = cell
-        elif cell == "T":
+        elif cell in ("T", "S"):
             self.mouse = (nr, nc)
+            self.facing = direction
             self.turns += 1
-            self.note = "The trap snaps."
+            self.note = "The trap snaps." if cell == "T" else "The sinkhole swallows the mouse."
             self.lose_life()
             return
         self.mouse = (nr, nc)
+        self.facing = direction
         if self.grid[nr][nc] == "+":
             self.grid[nr][nc] = "."
             self.score += 50
@@ -404,7 +355,33 @@ class Rodent:
         return None
 
     def update(self, dt):
+        if self.phase != "play":
+            return None
+        rate = {"slow": 0.55, "normal": 1.0, "fast": 1.55}[self.speed]
+        self.clock -= dt * rate
+        if self.clock > 0:
+            return None
+        self.clock = self.clock_max
+        self._wake_cat()
         return None
+
+    def _wake_cat(self) -> None:
+        open_cells = []
+        for r in range(self.rows):
+            for c in range(self.cols):
+                if self.grid[r][c] != ".":
+                    continue
+                if (r, c) == self.mouse or self.cat_at(r, c):
+                    continue
+                open_cells.append((r, c))
+        if not open_cells:
+            self.note = "The clock rings, but no floor is free."
+            return
+        # Prefer a square away from the mouse.
+        open_cells.sort(key=lambda rc: abs(rc[0] - self.mouse[0]) + abs(rc[1] - self.mouse[1]), reverse=True)
+        r, c = open_cells[0]
+        self.cats.append(Cat(r, c))
+        self.note = "The clock rings. Another cat wakes."
 
     def prepare_demo(self) -> None:
         self.score = 0
@@ -416,131 +393,99 @@ class Rodent:
 
     def draw_icon(self, surf, rect) -> None:
         rect = pygame.Rect(rect)
-        pygame.draw.rect(surf, (48, 36, 24), rect, border_radius=8)
-        self._mouse(surf, pygame.Rect(rect.x + 24, rect.centery - 16, 36, 28))
-        self._cat(surf, pygame.Rect(rect.right - 70, rect.y + 24, 40, 32))
-        pygame.draw.rect(surf, (150, 110, 60), (rect.centerx - 10, rect.bottom - 36, 28, 20), border_radius=3)
+        pygame.draw.rect(surf, (48, 72, 140), rect, border_radius=8)
+        surf.blit(sprite("mouse", 40), (rect.x + 16, rect.centery - 20))
+        surf.blit(sprite("cat", 40), (rect.right - 64, rect.y + 16))
+        surf.blit(sprite("block", 28), (rect.centerx - 14, rect.bottom - 40))
 
-    def _mouse(self, surf, rect) -> None:
-        body = (196, 176, 150)
-        pygame.draw.ellipse(surf, (40, 28, 20), rect.inflate(2, 2))
-        pygame.draw.ellipse(surf, body, rect)
-        pygame.draw.circle(surf, body, (rect.right - 4, rect.centery), max(5, rect.h // 3))
-        pygame.draw.circle(surf, (255, 170, 170), (rect.right - 2, rect.centery), 3)
-        pygame.draw.circle(surf, (40, 28, 20), (rect.x + 6, rect.y + 2), 5)
-        pygame.draw.circle(surf, (40, 28, 20), (rect.x + 6, rect.bottom - 2), 5)
-        pygame.draw.circle(surf, (20, 12, 12), (rect.right - 8, rect.centery - 2), 2)
-        pygame.draw.line(surf, (90, 60, 40), (rect.x + 4, rect.centery), (rect.x - 8, rect.centery - 6), 2)
-
-    def _cat(self, surf, rect) -> None:
-        fur = (230, 130, 30)
-        pygame.draw.ellipse(surf, (90, 40, 10), rect.inflate(2, 2))
-        pygame.draw.ellipse(surf, fur, rect)
-        ear = max(6, rect.w // 4)
-        pygame.draw.polygon(surf, fur, [(rect.x + 8, rect.y + 8), (rect.x + 2, rect.y - ear), (rect.x + 18, rect.y + 2)])
-        pygame.draw.polygon(surf, fur, [(rect.right - 18, rect.y + 2), (rect.right - 2, rect.y - ear), (rect.right - 8, rect.y + 8)])
-        pygame.draw.circle(surf, (40, 20, 10), (rect.centerx - 6, rect.centery - 1), 2)
-        pygame.draw.circle(surf, (40, 20, 10), (rect.centerx + 6, rect.centery - 1), 2)
-        pygame.draw.polygon(surf, (180, 40, 40), [(rect.centerx, rect.centery + 2), (rect.centerx - 3, rect.centery + 6), (rect.centerx + 3, rect.centery + 6)])
-
-    def _tile_rect(self, r, c, origin, size):
-        return pygame.Rect(origin[0] + c * size, origin[1] + r * size, size - 1, size - 1)
-
-    def draw(self, surf) -> None:
-        from ..classicui import GRAY
-
-        surf.fill((32, 64, 128))
-        size = min(48, (WIDTH - 360) // self.cols, (HEIGHT - CHROME_H - 120) // self.rows)
-        board_w = size * self.cols
-        board_h = size * self.rows
-        origin = (48, CHROME_H + 24 + max(0, (HEIGHT - CHROME_H - 80 - board_h) // 2))
+    def _view(self):
+        used = []
         for r in range(self.rows):
             for c in range(self.cols):
-                rect = self._tile_rect(r, c, origin, size)
+                if self.grid[r][c] != "#" or self.cat_at(r, c) or (r, c) == self.mouse:
+                    used.append((r, c))
+        if not used:
+            return 0, 0, self.rows - 1, self.cols - 1
+        minr = max(0, min(r for r, _ in used) - 1)
+        maxr = min(self.rows - 1, max(r for r, _ in used) + 1)
+        minc = max(0, min(c for _, c in used) - 1)
+        maxc = min(self.cols - 1, max(c for _, c in used) + 1)
+        return minr, minc, maxr, maxc
+
+    def _tile_rect(self, r, c, origin, size, minr, minc):
+        return pygame.Rect(origin[0] + (c - minc) * size, origin[1] + (r - minr) * size, size, size)
+
+    def _clock(self, surf, rect) -> None:
+        pygame.draw.circle(surf, (40, 28, 20), rect.center, rect.w // 2)
+        pygame.draw.circle(surf, (252, 244, 220), rect.center, rect.w // 2 - 3)
+        pygame.draw.circle(surf, (40, 28, 20), rect.center, 2)
+        frac = 0 if self.clock_max <= 0 else max(0, self.clock) / self.clock_max
+        ang = -math.pi / 2 + (1 - frac) * math.tau
+        tip = (rect.centerx + math.cos(ang) * (rect.w // 2 - 8), rect.centery + math.sin(ang) * (rect.h // 2 - 8))
+        pygame.draw.line(surf, (160, 40, 36), rect.center, tip, 2)
+
+    def draw(self, surf) -> None:
+        surf.fill((36, 58, 112))
+        minr, minc, maxr, maxc = self._view()
+        rows = maxr - minr + 1
+        cols = maxc - minc + 1
+        hud_h = 64
+        top = 36
+        size = max(8, min((WIDTH - 24) // cols, (HEIGHT - top - hud_h - 16) // rows))
+        board_w = size * cols
+        board_h = size * rows
+        origin = ((WIDTH - board_w) // 2, top + hud_h)
+        hud = pygame.Rect(origin[0], top, board_w, hud_h - 8)
+        draw_panel(surf, hud, fill=(48, 36, 24), border=(176, 132, 72), radius=8)
+        title = font(18, bold=True).render(f"Level {self.level_index + 1}  {self.name_level}", True, GOLD)
+        surf.blit(title, (hud.x + 12, hud.y + 8))
+        meta = font(16, bold=True).render(f"Score {self.score}    Cats {len(self.cats)}", True, TEXT)
+        surf.blit(meta, (hud.x + 12, hud.y + 32))
+        clock = pygame.Rect(hud.right - 56, hud.y + 6, 44, 44)
+        self._clock(surf, clock)
+        for i in range(max(0, self.lives)):
+            surf.blit(sprite("mouse", 22), (hud.right - 86 - i * 24, hud.y + 18))
+        names = {
+            "#": "wall",
+            "B": "block",
+            "Y": "yarn",
+            "T": "trap",
+            "S": "hole",
+            "+": "cheese",
+        }
+        for r in range(minr, maxr + 1):
+            for c in range(minc, maxc + 1):
+                rect = self._tile_rect(r, c, origin, size, minr, minc)
                 cell = self.grid[r][c]
-                floor = (214, 176, 112) if (r + c) % 2 == 0 else (196, 154, 92)
-                pygame.draw.rect(surf, (48, 72, 140) if cell == "#" else floor, rect)
-                if cell == "#":
-                    brick = rect.inflate(-4, -4)
-                    pygame.draw.rect(surf, (70, 104, 180), brick)
-                    pygame.draw.line(surf, (30, 48, 100), brick.midleft, brick.midright, 1)
-                elif cell == "B":
-                    crate = rect.inflate(-6, -6)
-                    pygame.draw.rect(surf, (150, 96, 42), crate)
-                    pygame.draw.rect(surf, (90, 54, 20), crate, 2)
-                    pygame.draw.line(surf, (210, 160, 90), crate.topleft, crate.topright, 2)
-                    pygame.draw.line(surf, (90, 54, 20), crate.topleft, crate.bottomright, 1)
-                    pygame.draw.line(surf, (90, 54, 20), crate.topright, crate.bottomleft, 1)
-                elif cell == "Y":
-                    pygame.draw.circle(surf, (220, 60, 90), rect.center, size // 4)
-                    pygame.draw.circle(surf, (255, 180, 200), (rect.centerx - 3, rect.centery - 3), max(2, size // 10))
-                    pygame.draw.circle(surf, (120, 20, 40), rect.center, size // 4, 2)
-                elif cell == "T":
-                    pygame.draw.rect(surf, (70, 70, 78), (rect.x + 6, rect.centery, rect.w - 12, 4))
-                    pygame.draw.polygon(
-                        surf,
-                        (170, 40, 40),
-                        [(rect.centerx - 7, rect.centery), (rect.centerx + 7, rect.centery), (rect.centerx, rect.centery - 12)],
-                    )
-                    pygame.draw.circle(surf, (230, 200, 40), (rect.centerx, rect.centery - 2), 3)
-                elif cell == "+":
-                    pygame.draw.polygon(
-                        surf,
-                        GOLD,
-                        [
-                            (rect.centerx - 10, rect.bottom - 8),
-                            (rect.centerx + 12, rect.bottom - 8),
-                            (rect.centerx + 4, rect.top + 10),
-                        ],
-                    )
+                floor_name = "floor" if (r + c) % 2 == 0 else "floor"
+                facing = "right" if (r + c) % 2 == 0 else "left"
+                surf.blit(sprite("wall" if cell == "#" else "floor", size, facing), rect.topleft)
+                kind = names.get(cell)
+                if kind:
+                    surf.blit(sprite(kind, size), rect.topleft)
         mr, mc = self.mouse
-        self._mouse(surf, self._tile_rect(mr, mc, origin, size).inflate(-8, -10))
+        if minr <= mr <= maxr and minc <= mc <= maxc:
+            rect = self._tile_rect(mr, mc, origin, size, minr, minc)
+            surf.blit(sprite("mouse", size, self.facing), rect.topleft)
         for cat in self.cats:
-            rect = self._tile_rect(cat.r, cat.c, origin, size).inflate(-6, -8)
-            self._cat(surf, rect)
+            if not (minr <= cat.r <= maxr and minc <= cat.c <= maxc):
+                continue
+            rect = self._tile_rect(cat.r, cat.c, origin, size, minr, minc)
+            surf.blit(sprite("cat", size, "left" if cat.c < mc else "right"), rect.topleft)
             if cat.tangle:
-                pygame.draw.circle(surf, PRIMARY, rect.center, 6, 2)
-        panel = pygame.Rect(origin[0] + board_w + 28, CHROME_H + 24, WIDTH - board_w - origin[0] - 48, 420)
-        draw_panel(surf, panel)
-        lines = [
-            (f"Level {self.level_index + 1}  {self.name_level}", PRIMARY, True),
-            (f"Score {self.score}", TEXT, True),
-            (f"Lives {self.lives}", TEXT, False),
-            (f"Cats {len(self.cats)}", TEXT, False),
-            (self.note, MUTED, False),
-        ]
-        y = panel.y + 18
-        wrap = font(18)
-        for text, color, bold in lines:
-            img = font(18, bold=bold).render(text, True, color)
-            # wrap the note
-            if img.get_width() > panel.w - 28:
-                words = text.split()
-                line = ""
-                for word in words:
-                    trial = (line + " " + word).strip()
-                    if wrap.size(trial)[0] > panel.w - 28:
-                        surf.blit(wrap.render(line, True, color), (panel.x + 16, y))
-                        y += 22
-                        line = word
-                    else:
-                        line = trial
-                if line:
-                    surf.blit(wrap.render(line, True, color), (panel.x + 16, y))
-                    y += 28
-            else:
-                surf.blit(img, (panel.x + 16, y))
-                y += 32
+                pygame.draw.circle(surf, (220, 60, 80), rect.center, max(4, size // 5), 2)
+        note = font(15).render(self.note, True, (230, 224, 200))
+        surf.blit(note, (origin[0], origin[1] + board_h + 6))
         if self.phase == "clear":
-            msg = font(22, bold=True).render("Space: next pantry", True, GOLD)
-            surf.blit(msg, (panel.x + 16, panel.bottom - 40))
+            banner = "Space: next pantry"
         elif self.phase == "cleared":
-            msg = font(22, bold=True).render("You cleared the house", True, GOLD)
-            surf.blit(msg, (panel.x + 16, panel.bottom - 40))
+            banner = "You cleared the house"
         elif self.phase == "over":
-            msg = font(22, bold=True).render("Space: try again", True, GOLD)
-            surf.blit(msg, (panel.x + 16, panel.bottom - 40))
+            banner = "Space: try again"
+        else:
+            banner = ""
+        if banner:
+            msg = font(22, bold=True).render(banner, True, GOLD)
+            surf.blit(msg, msg.get_rect(center=(origin[0] + board_w // 2, origin[1] + board_h // 2)))
         self.menu.draw(surf, checked={f"speed-{self.speed}"})
 
-
-INK_EYE = (20, 12, 12)

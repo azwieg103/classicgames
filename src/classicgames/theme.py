@@ -139,7 +139,13 @@ def draw_chrome(surf, title: str, hint: str = "Esc  back to menu") -> None:
     mark = pygame.Surface((84, 48), pygame.SRCALPHA)
     draw_mark(mark, mark.get_rect())
     surf.blit(mark, (14, 10))
-    label = font(26, bold=True).render(title, True, PRIMARY)
-    surf.blit(label, (108, 18))
     hint_s = font(16).render(hint, True, MUTED)
-    surf.blit(hint_s, (width - hint_s.get_width() - 18, 24))
+    hint_x = width - hint_s.get_width() - 18
+    max_title = max(80, hint_x - 120)
+    size = 26
+    label = font(size, bold=True).render(title, True, PRIMARY)
+    while label.get_width() > max_title and size > 14:
+        size -= 2
+        label = font(size, bold=True).render(title, True, PRIMARY)
+    surf.blit(label, (108, 18 + (26 - size) // 2))
+    surf.blit(hint_s, (hint_x, 24))

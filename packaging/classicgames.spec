@@ -80,6 +80,8 @@ install -m 0644 assets/zwiegnet/zwiegnet-mark.svg %{buildroot}%{_datadir}/icons/
 %{_datadir}/icons/hicolor/scalable/apps/classicgames.svg
 
 %changelog
+* Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.3.0-ZWIEGNET.1.el10
+- Illustrated Oz chapters and a 50-level Rodent's Revenge pantry.
 * Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.2.1-ZWIEGNET.1.el10
 - Working menus, Minesweeper face button, and pinball launch containment.
 * Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.2.0-ZWIEGNET.1.el10
