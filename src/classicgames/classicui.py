@@ -70,25 +70,136 @@ def led_number(surf, text, x, y, digits=3) -> None:
         led_digit(surf, ch, box.x + 6 + i * 22, box.y + 6)
 
 
-def menu_bar(surf, title, items) -> None:
-    bar = pygame.Rect(0, 0, surf.get_width(), 28)
-    bevel(surf, bar, fill=GRAY)
-    label = pygame.font.Font(None, 22)
-    # Prefer themed font if already initialized.
-    try:
+class MenuBar:
+    """Classic menu bar. Items are real buttons, not painted labels.
+
+    ``spec`` is a list of (menu_title, [(item_id, label), ...]).
+    A label of None is a separator. ``checked`` is a set of item ids
+    drawn with a mark.
+    """
+
+    HEIGHT = 28
+
+    def __init__(self, spec):
+        self.spec = spec
+        self.open = None
+        self.title_rects = []
+        self.item_rects = []
+        self.modal = None
+        self.modal_hits = []
+
+    def open_modal(self, title, rows) -> None:
+        self.open = None
+        self.modal = {"title": title, "rows": rows}
+        self.modal_hits = []
+
+    def close_modal(self) -> None:
+        self.modal = None
+        self.modal_hits = []
+
+    def handle(self, event):
+        """Return an item id, 'menu' if the click was consumed, or None."""
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and self.modal:
+            for rect, ident in self.modal_hits:
+                if ident and rect.collidepoint(event.pos):
+                    if ident == "close":
+                        self.close_modal()
+                    return ident
+            return "menu"
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            if self.modal:
+                self.close_modal()
+                return "menu"
+            if self.open is not None:
+                self.open = None
+                return "menu"
+        if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
+            return None
+        for index, rect in enumerate(self.title_rects):
+            if rect.collidepoint(event.pos):
+                self.open = None if self.open == index else index
+                return "menu"
+        if self.open is not None:
+            for rect, ident in self.item_rects:
+                if ident and rect.collidepoint(event.pos):
+                    self.open = None
+                    return ident
+            self.open = None
+            return "menu"
+        return None
+
+    def draw(self, surf, checked=()) -> None:
         from .theme import font
 
-        face = font(16, bold=True)
-        small = font(16)
-    except Exception:
-        face = label
-        small = label
-    surf.blit(face.render(title, True, BLACK), (8, 4))
-    x = 180
-    for item in items:
-        img = small.render(item, True, BLACK)
-        surf.blit(img, (x, 5))
-        x += img.get_width() + 18
+        checked = set(checked)
+        bar = pygame.Rect(0, 0, surf.get_width(), self.HEIGHT)
+        bevel(surf, bar, fill=GRAY)
+        face = font(16)
+        self.title_rects = []
+        x = 6
+        for index, (title, _items) in enumerate(self.spec):
+            img = face.render(title, True, BLACK)
+            rect = pygame.Rect(x, 2, img.get_width() + 16, self.HEIGHT - 4)
+            if self.open == index:
+                bevel(surf, rect, raised=False, fill=GRAY)
+            surf.blit(img, (rect.x + 8, 5))
+            self.title_rects.append(rect)
+            x = rect.right + 4
+        self.item_rects = []
+        if self.open is not None and 0 <= self.open < len(self.spec):
+            _title, items = self.spec[self.open]
+            anchor = self.title_rects[self.open]
+            width = 280
+            height = 8
+            prepared = []
+            for ident, label in items:
+                prepared.append((ident, label, 8 if label is None else 26))
+                height += prepared[-1][2]
+            panel = pygame.Rect(anchor.x, self.HEIGHT, width, height)
+            if panel.right > surf.get_width() - 4:
+                panel.right = surf.get_width() - 4
+            bevel(surf, panel, fill=GRAY)
+            y = panel.y + 4
+            for ident, label, row_h in prepared:
+                rect = pygame.Rect(panel.x + 2, y, panel.w - 4, row_h)
+                if label is None:
+                    pygame.draw.line(surf, GRAY_DARK, (rect.x + 4, rect.centery), (rect.right - 4, rect.centery), 1)
+                else:
+                    if ident in checked:
+                        surf.blit(face.render("✓", True, BLACK), (rect.x + 6, rect.y + 2))
+                    surf.blit(face.render(label, True, BLACK), (rect.x + 28, rect.y + 2))
+                    self.item_rects.append((rect, ident))
+                y += row_h
+        if self.modal:
+            self._draw_modal(surf, face)
+
+    def _draw_modal(self, surf, face) -> None:
+        shade = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+        shade.fill((0, 0, 0, 90))
+        surf.blit(shade, (0, 0))
+        rows = self.modal["rows"]
+        width = 460
+        height = 70 + len(rows) * 36
+        panel = pygame.Rect(0, 0, width, height)
+        panel.center = (surf.get_width() // 2, surf.get_height() // 2)
+        bevel(surf, panel, fill=GRAY)
+        title = font_title(self.modal["title"])
+        surf.blit(title, (panel.x + 16, panel.y + 12))
+        self.modal_hits = []
+        y = panel.y + 48
+        for ident, label in rows:
+            rect = pygame.Rect(panel.x + 16, y, panel.w - 32, 30)
+            bevel(surf, rect, raised=True)
+            img = face.render(label, True, BLACK)
+            surf.blit(img, img.get_rect(center=rect.center))
+            self.modal_hits.append((rect, ident))
+            y += 36
+
+
+def font_title(text):
+    from .theme import font
+
+    return font(18, bold=True).render(text, True, BLACK)
 
 
 def metal_ball(surf, center, radius) -> None:

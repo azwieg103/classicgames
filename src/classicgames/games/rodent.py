@@ -137,6 +137,20 @@ class Rodent:
         self.lives = 3
         self.phase = "play"
         self.load_level(self.level_index)
+        from ..classicui import MenuBar
+        self.menu = MenuBar([
+            ("Game", [
+                ("new", "New game"),
+                ("restart", "Restart level"),
+                (None, None),
+                ("speed-slow", "Speed: slow"),
+                ("speed-normal", "Speed: normal"),
+                ("speed-fast", "Speed: fast"),
+                (None, None),
+                ("exit", "Exit"),
+            ]),
+            ("Help", [("how", "How to play"), ("about", "About")]),
+        ])
 
     def load_level(self, index: int) -> None:
         self.level_index = index % len(LEVELS)
@@ -319,10 +333,42 @@ class Rodent:
             return
         self.check_win()
 
+    def _menu(self, action):
+        if action == "exit":
+            return "back"
+        if action == "new":
+            self.score = 0
+            self.lives = 3
+            self.load_level(0)
+        elif action == "restart":
+            score, lives = self.score, self.lives
+            self.load_level(self.level_index)
+            self.score, self.lives = score, lives
+        elif action.startswith("speed-"):
+            self.speed = action.split("-", 1)[1]
+            self.load_level(self.level_index)
+        elif action == "how":
+            self.menu.open_modal("How to play", [
+                ("noop", "Arrows push one block"),
+                ("noop", "Trap a cat, then eat the cheese"),
+                ("close", "Close"),
+            ])
+        elif action == "about":
+            self.menu.open_modal("About", [("close", "Zwiegnet cat-and-block puzzle. Close")])
+        return None
+
     def handle(self, event):
+        action = self.menu.handle(event)
+        if action == "menu":
+            return None
+        if action and action != "noop":
+            result = self._menu(action)
+            if result:
+                return result
+            return None
         if event.type != pygame.KEYDOWN:
             return None
-        if event.key == pygame.K_ESCAPE:
+        if event.key == pygame.K_ESCAPE and self.menu.modal is None:
             return "back"
         if event.key == pygame.K_v:
             order = ("slow", "normal", "fast")
@@ -401,10 +447,9 @@ class Rodent:
         return pygame.Rect(origin[0] + c * size, origin[1] + r * size, size - 1, size - 1)
 
     def draw(self, surf) -> None:
-        from ..classicui import GRAY, menu_bar
+        from ..classicui import GRAY
 
         surf.fill((32, 64, 128))
-        menu_bar(surf, "Rodent's Revenge", ["Game", "Restart", "Help"])
         size = min(48, (WIDTH - 360) // self.cols, (HEIGHT - CHROME_H - 120) // self.rows)
         board_w = size * self.cols
         board_h = size * self.rows
@@ -495,6 +540,7 @@ class Rodent:
         elif self.phase == "over":
             msg = font(22, bold=True).render("Space: try again", True, GOLD)
             surf.blit(msg, (panel.x + 16, panel.bottom - 40))
+        self.menu.draw(surf, checked={f"speed-{self.speed}"})
 
 
 INK_EYE = (20, 12, 12)

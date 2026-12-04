@@ -88,7 +88,15 @@ class Launcher:
 def run(start=None) -> int:
     init_pygame()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
-    pygame.display.set_caption("Zwiegnet Classic Games" if not start else "Zwiegnet Reading Adventures: Oz" if start == "oz" else "Zwiegnet Classic Games")
+    captions = {
+        "pinball": "Cadet Pinball",
+        "minesweeper": "Minesweeper",
+        "solitaire": "Solitaire",
+        "rodent": "Rodent's Revenge",
+        "oz": "Reading Adventures: Oz",
+        "westward": "Westward Trail",
+    }
+    pygame.display.set_caption(captions.get(start, "Zwiegnet Classic Games"))
     from .logo import draw_mark
 
     icon = pygame.Surface((64, 64), pygame.SRCALPHA)
@@ -113,4 +121,5 @@ def run(start=None) -> int:
                 current = make_game(result)
         current.update(dt)
         current.draw(screen)
+        pygame.display.set_caption(captions.get(getattr(current, "name", ""), "Zwiegnet Classic Games"))
         pygame.display.flip()

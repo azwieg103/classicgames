@@ -80,6 +80,8 @@ install -m 0644 assets/zwiegnet/zwiegnet-mark.svg %{buildroot}%{_datadir}/icons/
 %{_datadir}/icons/hicolor/scalable/apps/classicgames.svg
 
 %changelog
+* Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.2.1-ZWIEGNET.1.el10
+- Working menus, Minesweeper face button, and pinball launch containment.
 * Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.2.0-ZWIEGNET.1.el10
 - Separate desktop launchers and saved settings for each game.
 * Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.1.0-ZWIEGNET.1.el10

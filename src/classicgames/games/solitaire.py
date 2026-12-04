@@ -71,7 +71,23 @@ class Solitaire:
         self.scoring = prefs.get("scoring", "standard")
         self.timed = bool(prefs.get("timed", False))
         self.status_bar = bool(prefs.get("status_bar", True))
+        self.outline_drag = bool(prefs.get("outline_drag", False))
+        self.keep_score = bool(prefs.get("keep_score", False))
         self.started_at = None
+        self.history = []
+        from ..classicui import MenuBar
+        self.menu = MenuBar([
+            ("Game", [
+                ("deal", "Deal"),
+                ("undo", "Undo"),
+                (None, None),
+                ("deck", "Deck..."),
+                ("options", "Options..."),
+                (None, None),
+                ("exit", "Exit"),
+            ]),
+            ("Help", [("about", "About Solitaire")]),
+        ])
         self.buttons = [
             Button((24, HEIGHT - 52, 140, 36), "Draw 1", key=pygame.K_1),
             Button((176, HEIGHT - 52, 140, 36), "Draw 3", key=pygame.K_3),
@@ -96,8 +112,14 @@ class Solitaire:
         self.stock = [{"rank": r, "suit": s, "up": False} for r, s in deck]
         self.waste = []
         self.foundations = [[] for _ in range(4)]
-        self.score = 0
         self.moves = 0
+        if self.scoring == "vegas":
+            if not self.keep_score:
+                self.score = -52
+            else:
+                self.score -= 52
+        else:
+            self.score = 0
         self.recycles = 0
         self.won = False
         self.drag = None
@@ -129,10 +151,12 @@ class Solitaire:
             "scoring": self.scoring,
             "timed": self.timed,
             "status_bar": self.status_bar,
+            "outline_drag": self.outline_drag,
+            "keep_score": self.keep_score,
         })
 
     def _add_score(self, delta: int) -> None:
-        if self.scoring == "none":
+        if self.scoring in ("none", "vegas"):
             return
         self.score = max(0, self.score + delta)
 
@@ -163,11 +187,37 @@ class Solitaire:
     def _hit_stock(self, pos) -> bool:
         return self.stock_rect.collidepoint(pos)
 
+    def _remember(self) -> None:
+        import copy
+        self.history.append(copy.deepcopy({
+            "tableau": self.tableau,
+            "stock": self.stock,
+            "waste": self.waste,
+            "foundations": self.foundations,
+            "score": self.score,
+            "moves": self.moves,
+        }))
+        del self.history[:-40]
+
+    def undo(self) -> None:
+        if not self.history or self.won:
+            return
+        snap = self.history.pop()
+        self.tableau = snap["tableau"]
+        self.stock = snap["stock"]
+        self.waste = snap["waste"]
+        self.foundations = snap["foundations"]
+        self.score = snap["score"]
+        self.moves = snap["moves"]
+        self.drag = None
+
     def draw_cards(self) -> None:
         if self.won:
             return
+        self._remember()
         if not self.stock:
             if not self.waste:
+                self.history.pop()
                 return
             self.stock = [{"rank": c["rank"], "suit": c["suit"], "up": False} for c in reversed(self.waste)]
             self.waste = []
@@ -243,7 +293,13 @@ class Solitaire:
             self.tableau[idx].extend(cards)
 
     def _score_move(self, source, dest_kind) -> None:
+        if self.scoring == "none":
+            return
         skind = source[0]
+        if self.scoring == "vegas":
+            if dest_kind == "foundation" and skind != "foundation":
+                self.score += 5
+            return
         if dest_kind == "foundation" and skind != "foundation":
             self._add_score(10)
         elif dest_kind == "tableau" and skind == "waste":
@@ -267,8 +323,10 @@ class Solitaire:
         """Move cards. dest is ('tableau', i), ('foundation', i), or None."""
         if dest is None or dest == source:
             return False
+        self._remember()
         cards = self._take_from(source, index)
         if not cards:
+            self.history.pop()
             return False
         dest_kind, di = dest
         if dest_kind == "tableau":
@@ -278,6 +336,7 @@ class Solitaire:
         else:
             ok = False
         if not ok:
+            self.history.pop()
             self._restore(source, cards)
             return False
         if source[0] == "tableau":
@@ -374,9 +433,88 @@ class Solitaire:
             return pygame.Rect(self.tab_x[idx], self.tab_y, CW, CH)
         return rects[min(index, len(rects) - 1)]
 
-    def handle(self, event):
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+    def _menu(self, action):
+        if action == "exit":
             return "back"
+        if action == "deal":
+            self.history = []
+            self.deal(draw_n=self.draw_n)
+        elif action == "undo":
+            self.undo()
+        elif action == "deck":
+            self.menu.open_modal("Deck back", [
+                ("back-blue", "Blue deck"),
+                ("back-red", "Red deck"),
+                ("back-green", "Green deck"),
+                ("close", "Cancel"),
+            ])
+        elif action == "options":
+            self._options_modal()
+        elif action == "about":
+            self.menu.open_modal("About Solitaire", [
+                ("close", "Klondike by Zwiegnet. Close"),
+            ])
+        elif action.startswith("back-"):
+            self.back = action.split("-", 1)[1]
+            self._persist()
+            self.menu.close_modal()
+        elif action == "opt-draw1":
+            self.deal(draw_n=1)
+        elif action == "opt-draw3":
+            self.deal(draw_n=3)
+        elif action in ("opt-standard", "opt-vegas", "opt-none"):
+            self.scoring = action.split("-", 1)[1]
+            self._persist()
+            self._options_modal()
+        elif action == "opt-timed":
+            self.timed = not self.timed
+            self.started_at = __import__("time").monotonic() if self.timed else None
+            self._persist()
+            self._options_modal()
+        elif action == "opt-status":
+            self.status_bar = not self.status_bar
+            self._persist()
+            self._options_modal()
+        elif action == "opt-outline":
+            self.outline_drag = not self.outline_drag
+            self._persist()
+            self._options_modal()
+        elif action == "opt-keep":
+            self.keep_score = not self.keep_score
+            self._persist()
+            self._options_modal()
+        return None
+
+    def _options_modal(self) -> None:
+        mark = lambda on: "On" if on else "Off"
+        self.menu.open_modal("Options", [
+            ("opt-draw1", "Draw " + ("One  [x]" if self.draw_n == 1 else "One")),
+            ("opt-draw3", "Draw " + ("Three  [x]" if self.draw_n == 3 else "Three")),
+            ("opt-standard", "Standard scoring" + ("  [x]" if self.scoring == "standard" else "")),
+            ("opt-vegas", "Vegas scoring" + ("  [x]" if self.scoring == "vegas" else "")),
+            ("opt-none", "No scoring" + ("  [x]" if self.scoring == "none" else "")),
+            ("opt-timed", f"Timed game  [{mark(self.timed)}]"),
+            ("opt-status", f"Status bar  [{mark(self.status_bar)}]"),
+            ("opt-outline", f"Outline dragging  [{mark(self.outline_drag)}]"),
+            ("opt-keep", f"Keep Vegas score  [{mark(self.keep_score)}]"),
+            ("close", "Close"),
+        ])
+
+    def handle(self, event):
+        action = self.menu.handle(event)
+        if action == "menu":
+            return None
+        if action:
+            return self._menu(action)
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE and self.menu.modal is None:
+            return "back"
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_F2:
+            self.history = []
+            self.deal(draw_n=self.draw_n)
+            return None
+        if event.type == pygame.KEYDOWN and event.key in (pygame.K_z, pygame.K_BACKSPACE):
+            self.undo()
+            return None
         if event.type == pygame.KEYDOWN and event.key == pygame.K_d:
             self.deal(draw_n=1 if self.draw_n == 3 else 3)
             return None
@@ -397,15 +535,6 @@ class Solitaire:
             self.status_bar = not self.status_bar
             self._persist()
             return None
-        for button in self.buttons:
-            if button.handle(event):
-                if button.label.startswith("Draw 1"):
-                    self.deal(draw_n=1)
-                elif button.label.startswith("Draw 3"):
-                    self.deal(draw_n=3)
-                else:
-                    self.deal(draw_n=self.draw_n)
-                return None
         if self.won:
             return None
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -505,8 +634,8 @@ class Solitaire:
         self._draw_face(surf, front, 1, "hearts", mini=True)
 
     def _draw_back(self, surf, rect) -> None:
-        blue = self.back != "red"
-        pygame.draw.rect(surf, (12, 28, 120) if blue else (140, 24, 32), rect, border_radius=5)
+        fills = {"red": (140, 24, 32), "green": (16, 90, 48)}
+        pygame.draw.rect(surf, fills.get(self.back, (12, 28, 120)), rect, border_radius=5)
         previous = surf.get_clip()
         surf.set_clip(rect.inflate(-4, -4))
         inner = rect.inflate(-8, -8)
@@ -522,8 +651,11 @@ class Solitaire:
         pygame.draw.rect(surf, (210, 220, 255), rect, 3, border_radius=5)
         pygame.draw.circle(surf, (230, 236, 255), rect.center, min(rect.w, rect.h) // 6, 2)
 
-    def _draw_pip(self, surf, suit, center, scale) -> None:
-        color = RED_SUIT if is_red(suit) else INK
+    def _draw_pip(self, surf, suit, center, scale, pale=False) -> None:
+        if pale:
+            color = (186, 214, 170)
+        else:
+            color = RED_SUIT if is_red(suit) else INK
         x, y = center
         s = scale
         if suit == "hearts":
@@ -546,10 +678,15 @@ class Solitaire:
             pygame.draw.polygon(surf, color, [(x, y - s * 0.95), (x - s * 0.55, y + s * 0.2), (x + s * 0.55, y + s * 0.2)])
             pygame.draw.polygon(surf, color, [(x - s * 0.16, y + s * 0.2), (x + s * 0.16, y + s * 0.2), (x, y + s)])
         else:
-            pygame.draw.circle(surf, color, (int(x), int(y - s * 0.28)), int(s * 0.28))
-            pygame.draw.circle(surf, color, (int(x - s * 0.32), int(y + s * 0.12)), int(s * 0.26))
-            pygame.draw.circle(surf, color, (int(x + s * 0.32), int(y + s * 0.12)), int(s * 0.26))
-            pygame.draw.polygon(surf, color, [(x - s * 0.12, y + s * 0.15), (x + s * 0.12, y + s * 0.15), (x, y + s * 0.85)])
+            radius = max(4, int(s * 0.46))
+            pygame.draw.circle(surf, color, (int(x), int(y - radius * 0.55)), radius)
+            pygame.draw.circle(surf, color, (int(x - radius * 0.72), int(y + radius * 0.2)), radius)
+            pygame.draw.circle(surf, color, (int(x + radius * 0.72), int(y + radius * 0.2)), radius)
+            pygame.draw.polygon(
+                surf,
+                color,
+                [(x - radius * 0.28, y + radius * 0.15), (x + radius * 0.28, y + radius * 0.15), (x, y + radius * 1.7)],
+            )
 
     def _pip_spots(self, rank):
         # Normalized centers for a classic pip grid, y grows downward.
@@ -615,10 +752,10 @@ class Solitaire:
             self._draw_back(surf, rect)
 
     def draw(self, surf) -> None:
-        from ..classicui import GRAY, bevel, menu_bar
+        from ..classicui import GRAY, bevel
 
         surf.fill((0, 112, 32))
-        menu_bar(surf, "Solitaire", ["Game", "Deal", "Draw 1", "Draw 3", "Help"])
+        self.menu.draw(surf, checked=set())
         # Stock
         if self.stock:
             self._draw_back(surf, self.stock_rect)
@@ -641,14 +778,14 @@ class Solitaire:
                     continue
                 self._draw_card(surf, rect, card)
         for i, rect in enumerate(self.found_rects):
-            pygame.draw.rect(surf, (10, 70, 48), rect, border_radius=6)
-            pygame.draw.rect(surf, (180, 220, 190), rect, 1, border_radius=6)
+            pygame.draw.rect(surf, (0, 78, 22), rect, border_radius=8)
+            pygame.draw.rect(surf, (190, 220, 170), rect, 2, border_radius=8)
             if self.foundations[i]:
                 rank, suit = self.foundations[i][-1]
                 if not (self.drag and self.drag["source"] == ("foundation", i)):
                     self._draw_face(surf, rect, rank, suit)
             else:
-                self._draw_pip(surf, SUITS[i], rect.center, 10)
+                self._draw_pip(surf, SUITS[i], rect.center, 16, pale=True)
         dragging_from = None
         if self.drag and self.drag["source"][0] == "tableau":
             dragging_from = (self.drag["source"][1], self.drag["index"])
@@ -666,26 +803,27 @@ class Solitaire:
             x = self.drag["pos"][0] - ox
             y = self.drag["pos"][1] - oy
             for n, card in enumerate(self.drag["cards"]):
-                self._draw_card(surf, pygame.Rect(x, y + n * 22, CW, CH), card)
+                rect = pygame.Rect(x, y + n * 22, CW, CH)
+                if self.outline_drag:
+                    pygame.draw.rect(surf, (255, 255, 240), rect, 2, border_radius=4)
+                else:
+                    self._draw_card(surf, rect, card)
         for bit in self.win_bits:
             self._draw_face(surf, pygame.Rect(bit["x"], bit["y"], CW, CH), bit["rank"], bit["suit"])
         if self.status_bar:
+            bar = pygame.Rect(0, HEIGHT - 36, WIDTH, 36)
+            pygame.draw.rect(surf, (0, 70, 20), bar)
             elapsed = 0
             if self.timed and self.started_at:
                 elapsed = int(__import__("time").monotonic() - self.started_at)
-            panel = font(20, bold=True).render(
-                f"Score {self.score}    {self.scoring}    {elapsed // 60:02d}:{elapsed % 60:02d}",
-                True,
-                CREAM,
-            )
-            moves = font(18).render(f"Moves {self.moves}    Draw {self.draw_n}    Back {self.back}", True, (220, 245, 230))
-            surf.blit(panel, (340, HEIGHT - 48))
-            surf.blit(moves, (620, HEIGHT - 46))
-        for button in self.buttons:
-            hot = (button.label.startswith("Draw 1") and self.draw_n == 1) or (
-                button.label.startswith("Draw 3") and self.draw_n == 3
-            )
-            button.draw(surf, accent=hot)
+            clock = f"{elapsed // 60:02d}:{elapsed % 60:02d}" if self.timed else "--:--"
+            left = font(20, bold=True).render(f"Score {self.score}", True, CREAM)
+            mid = font(20, bold=True).render(clock, True, CREAM)
+            right = font(20, bold=True).render(f"Moves {self.moves}", True, CREAM)
+            surf.blit(left, (24, HEIGHT - 30))
+            surf.blit(mid, mid.get_rect(midtop=(WIDTH // 2, HEIGHT - 30)))
+            surf.blit(right, (WIDTH - right.get_width() - 24, HEIGHT - 30))
         if self.won:
             banner = font(36, bold=True).render("The tableau is clear", True, GOLD)
-            surf.blit(banner, banner.get_rect(center=(WIDTH // 2, CHROME_H + CH + 8)))
+            surf.blit(banner, banner.get_rect(center=(WIDTH // 2, 80)))
+        self.menu.draw(surf)

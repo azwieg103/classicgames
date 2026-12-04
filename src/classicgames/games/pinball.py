@@ -84,6 +84,22 @@ class Pinball:
         self.players = max(1, min(4, int(prefs.get("players", 1) or 1)))
         self.controls = prefs.get("controls") or {"left": "K_LEFT", "right": "K_RIGHT", "plunge": "K_SPACE"}
         self.high_scores = list(prefs.get("high_scores") or [])
+        from ..classicui import MenuBar
+        self.menu = MenuBar([
+            ("Game", [
+                ("new", "New game"),
+                ("sound", "Sound"),
+                (None, None),
+                ("players-1", "1 Player"),
+                ("players-2", "2 Players"),
+                ("players-3", "3 Players"),
+                ("players-4", "4 Players"),
+                ("scores", "High scores..."),
+                (None, None),
+                ("exit", "Exit"),
+            ]),
+            ("Help", [("about", "About Cadet Pinball"), ("controls", "Controls")]),
+        ])
         self._build_table()
         self.reset()
 
@@ -102,20 +118,18 @@ class Pinball:
         self.origin = (300, CHROME_H + 8)
         self.tw, self.th = 430, 640
         self.walls = [
-            ((18, 80), (18, 560)),
-            ((18, 80), (80, 28)),
-            ((80, 28), (250, 18)),
-            ((250, 18), (360, 28)),
-            ((360, 28), (348, 150)),
-            ((412, 70), (412, 620)),
-            ((348, 180), (348, 600)),
-            ((348, 170), (300, 80)),
-            ((18, 560), (70, 610)),
-            ((360, 560), (300, 610)),
-            ((70, 610), (70, 640)),
-            ((300, 610), (300, 640)),
-            ((110, 640), (200, 660)),
-            ((230, 660), (320, 640)),
+            ((18, 16), (18, 600)),
+            ((18, 16), (412, 16)),
+            ((412, 16), (412, 630)),
+            ((18, 560), (78, 610)),
+            ((352, 560), (292, 610)),
+            ((78, 610), (78, 650)),
+            ((292, 610), (292, 650)),
+            ((348, 120), (348, 620)),
+            ((412, 90), (360, 36)),
+            ((360, 36), (250, 100)),
+            ((110, 648), (200, 670)),
+            ((230, 670), (320, 648)),
         ]
         self.bumpers = [
             {"x": 150, "y": 210, "r": 28, "points": 100},
@@ -182,25 +196,29 @@ class Pinball:
         dt = min(dt, 0.03)
         self.left = left
         self.right = right
-        sub = 3
-        h = dt / sub
         if self.locked:
             self.charging = charging
             if charging:
                 self.power = min(1.0, self.power + dt * 0.8)
             if release and self.power > 0.02:
                 self.locked = False
-                self.ball["vy"] = -980 - 620 * self.power
-                self.ball["vx"] = -40
+                # Straight up the lane. The lane roof turns the ball onto the table.
+                self.ball["vy"] = -(640 + 360 * self.power)
+                self.ball["vx"] = 0.0
+                self.ball["x"] = 380
                 self.power = 0.0
                 self.charging = False
                 self.message = "Launch lane clear"
             else:
                 self.ball["x"], self.ball["y"] = 380, 560 - self.power * 24
                 self.ball["vx"] = self.ball["vy"] = 0.0
-        for _ in range(sub):
+        speed = math.hypot(self.ball["vx"], self.ball["vy"]) + 240
+        steps = 8 if self.locked else max(8, min(48, int(speed * dt / 3.0) + 1))
+        h = dt / steps
+        for _ in range(steps):
             if self.on_ramp and not self.locked:
                 self._ride_ramp(h)
+                self._contain()
                 continue
             if not self.locked:
                 self.ball["vy"] += GRAVITY * h
@@ -226,9 +244,10 @@ class Pinball:
             if not self.locked:
                 self._bumpers()
                 self._targets()
-            speed = math.hypot(self.ball["vx"], self.ball["vy"])
-            if speed > 1100:
-                scale = 1100 / speed
+                self._contain()
+            speed_now = math.hypot(self.ball["vx"], self.ball["vy"])
+            if speed_now > 980:
+                scale = 980 / speed_now
                 self.ball["vx"] *= scale
                 self.ball["vy"] *= scale
         self._drain_and_relock()
@@ -237,6 +256,31 @@ class Pinball:
             if self.multi_time <= 0:
                 self.multi = 1
         self.flash = [(x, y, t - dt, text) for x, y, t, text in self.flash if t - dt > 0]
+
+    def _contain(self) -> None:
+        """Keep the ball inside the cabinet. Only the flipper gap can drain it."""
+        ball = self.ball
+        radius = ball["r"]
+        left, right, top = 18 + radius, 412 - radius, 16 + radius
+        if ball["x"] < left:
+            ball["x"] = left
+            ball["vx"] = abs(ball["vx"]) * 0.45
+        if ball["x"] > right:
+            ball["x"] = right
+            ball["vx"] = -abs(ball["vx"]) * 0.45
+        if ball["y"] < top:
+            ball["y"] = top
+            ball["vy"] = abs(ball["vy"]) * 0.45
+        floor = self.th - radius
+        in_drain = 105 < ball["x"] < 315
+        in_lane = ball["x"] > 356
+        if ball["y"] > floor and not in_drain and not in_lane:
+            ball["y"] = floor - 1
+            ball["vy"] = -abs(ball["vy"]) * 0.4
+        # A ball still in the lane when it reaches the roof is kicked left.
+        if in_lane and ball["y"] < 80 and ball["vy"] < 0:
+            ball["vx"] = min(ball["vx"], -180)
+            ball["x"] = min(ball["x"], 340)
 
     def _check_ramp_entry(self) -> None:
         ball = self.ball
@@ -366,8 +410,42 @@ class Pinball:
             return "Ensign"
         return "Cadet"
 
+    def _menu(self, action):
+        if action == "exit":
+            return "back"
+        if action == "new":
+            self.reset()
+        elif action == "sound":
+            self.sound = not self.sound
+            self._persist()
+        elif action.startswith("players-"):
+            self.players = int(action.split("-")[1])
+            self._persist()
+        elif action == "scores":
+            lines = []
+            if not self.high_scores:
+                lines.append(("noop", "No scores yet"))
+            for entry in self.high_scores[:8]:
+                lines.append(("noop", f"{entry['score']}   {entry['rank']}"))
+            lines.append(("close", "Close"))
+            self.menu.open_modal("High scores", lines)
+        elif action == "about":
+            self.menu.open_modal("About Cadet Pinball", [("close", "Zwiegnet space-cadet table. Close")])
+        elif action == "controls":
+            self.menu.open_modal("Controls", [
+                ("noop", "Left and right arrows flip"),
+                ("noop", "Space charges the plunger"),
+                ("close", "Close"),
+            ])
+        return None
+
     def handle(self, event):
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+        action = self.menu.handle(event)
+        if action == "menu":
+            return None
+        if action and action != "noop":
+            return self._menu(action)
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE and self.menu.modal is None:
             return "back"
         if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
             self.reset()
@@ -509,3 +587,6 @@ class Pinball:
         if self.state == "over":
             over = font(28, bold=True).render("Game over", True, (255, 214, 80))
             surf.blit(over, over.get_rect(center=play.center))
+        checks = ["sound"] if self.sound else []
+        checks.append(f"players-{self.players}")
+        self.menu.draw(surf, checked=checks)

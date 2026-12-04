@@ -34,6 +34,7 @@ class MinesweeperTests(unittest.TestCase):
 
     def test_flag_cycles_and_counter(self):
         game = Minesweeper()
+        game.marks = True
         game.new_game(seed=1, diff_index=0)
         game.flag(1, 1)
         self.assertTrue(game.flags[1][1])
@@ -192,6 +193,95 @@ class SettingsTests(unittest.TestCase):
         game.flag(1, 1)
         game.flag(1, 1)
         self.assertFalse(game.questions[1][1])
+
+
+class MenuTests(unittest.TestCase):
+    def setUp(self):
+        self.screen = pygame.Surface((1100, 760))
+
+    def _click(self, game, pos):
+        event = pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"pos": pos, "button": 1})
+        return game.handle(event)
+
+    def _exercise_menus(self, game):
+        game.draw(self.screen)
+        self.assertTrue(game.menu.title_rects)
+        for index, rect in enumerate(game.menu.title_rects):
+            game.menu.close_modal()
+            game.menu.open = None
+            self._click(game, rect.center)
+            self.assertEqual(game.menu.open, index)
+            game.draw(self.screen)
+            ids = [ident for _rect, ident in game.menu.item_rects]
+            self.assertTrue(ids)
+            for ident in ids:
+                game._menu(ident)
+            self._click(game, (2, 2))
+
+    def test_every_game_menu_item(self):
+        for cls in (Minesweeper, Solitaire, Pinball, Rodent, OzGame, Westward):
+            game = cls()
+            self._exercise_menus(game)
+
+    def test_face_and_f2_restart_minesweeper(self):
+        game = Minesweeper()
+        game.new_game(seed=3, diff_index=0)
+        game.reveal(0, 0)
+        game.state = "lost"
+        game.draw(self.screen)
+        self.assertTrue(game.face_rect.width)
+        center = game.face_rect.center
+        game.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"pos": center, "button": 1}))
+        self.assertTrue(game.face_down)
+        game.handle(pygame.event.Event(pygame.MOUSEBUTTONUP, {"pos": center, "button": 1}))
+        self.assertEqual(game.state, "play")
+        self.assertIsNone(game.started_at)
+        self.assertFalse(any(cell for row in game.revealed for cell in row))
+        game.reveal(0, 0)
+        game.handle(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_F2}))
+        self.assertEqual(game.state, "play")
+        self.assertFalse(any(cell for row in game.revealed for cell in row))
+
+    def test_solitaire_menu_deal_and_club(self):
+        game = Solitaire()
+        game.draw(self.screen)
+        game._menu("deal")
+        self.assertEqual(sum(len(p) for p in game.tableau), 28)
+        game._menu("opt-draw3")
+        self.assertEqual(game.draw_n, 3)
+        game._menu("opt-vegas")
+        self.assertEqual(game.scoring, "vegas")
+        surface = pygame.Surface((40, 40))
+        surface.fill((255, 255, 255))
+        game._draw_pip(surface, "clubs", (20, 16), 12)
+        dark = 0
+        minx, maxx = 40, 0
+        for x in range(40):
+            for y in range(40):
+                pixel = surface.get_at((x, y))
+                if pixel.r < 80 and pixel.g < 80 and pixel.b < 80:
+                    dark += 1
+                    minx = min(minx, x)
+                    maxx = max(maxx, x)
+        self.assertGreater(dark, 40)
+        self.assertGreater(maxx - minx, 8)
+
+    def test_pinball_launches_stay_inside(self):
+        import random
+        rng = random.Random(5)
+        for _ in range(24):
+            game = Pinball()
+            game.power = rng.random()
+            game.step(1 / 60, release=True)
+            for _step in range(200):
+                game.step(1 / 60)
+                ball = game.ball
+                drained = ball["y"] > game.th - 8 and 100 < ball["x"] < 330
+                self.assertGreaterEqual(ball["x"], -1)
+                self.assertLessEqual(ball["x"], game.tw + 1)
+                self.assertGreaterEqual(ball["y"], -1)
+                if ball["y"] > game.th + 2:
+                    self.assertTrue(drained or game.balls < 3)
 
 
 class DrawTests(unittest.TestCase):

@@ -68,7 +68,31 @@ class Minesweeper:
             self.diff_index = 0
         self.custom = prefs.get("custom")
         self.marks = bool(prefs.get("marks", True))
+        self.color = bool(prefs.get("color", True))
+        self.sound = bool(prefs.get("sound", True))
         self.best = prefs.get("best") or {}
+        self.face_rect = pygame.Rect(0, 0, 36, 36)
+        self.face_down = False
+        self._custom_edit = {"cols": 16, "rows": 16, "mines": 40}
+        from ..classicui import MenuBar
+        self.menu = MenuBar([
+            ("Game", [
+                ("new", "New    F2"),
+                (None, None),
+                ("beginner", "Beginner"),
+                ("intermediate", "Intermediate"),
+                ("expert", "Expert"),
+                ("custom", "Custom..."),
+                (None, None),
+                ("marks", "Marks (?)"),
+                ("color", "Color"),
+                ("sound", "Sound"),
+                ("best", "Best Times..."),
+                (None, None),
+                ("exit", "Exit"),
+            ]),
+            ("Help", [("about", "About Minesweeper")]),
+        ])
         self.buttons: list[Button] = []
         self._layout_buttons()
         self.new_game(seed=None)
@@ -80,6 +104,8 @@ class Minesweeper:
             "difficulty": self.diff_index,
             "custom": self.custom,
             "marks": self.marks,
+            "color": self.color,
+            "sound": self.sound,
             "best": self.best,
         })
 
@@ -253,16 +279,99 @@ class Minesweeper:
             return int(r), int(c)
         return None
 
-    def handle(self, event):
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+    def _menu(self, action):
+        if action == "exit":
             return "back"
-        for i, button in enumerate(self.buttons):
-            if button.handle(event):
-                if i < 3:
-                    self.new_game(diff_index=i)
-                else:
-                    self.new_game()
-                return None
+        if action == "new":
+            self.new_game()
+        elif action == "beginner":
+            self.custom = None
+            self.new_game(diff_index=0)
+        elif action == "intermediate":
+            self.custom = None
+            self.new_game(diff_index=1)
+        elif action == "expert":
+            self.custom = None
+            self.new_game(diff_index=2)
+        elif action == "custom":
+            if isinstance(self.custom, dict):
+                self._custom_edit = {
+                    "cols": int(self.custom.get("cols", 16)),
+                    "rows": int(self.custom.get("rows", 16)),
+                    "mines": int(self.custom.get("mines", 40)),
+                }
+            self._custom_modal()
+        elif action == "marks":
+            self.marks = not self.marks
+            self._persist()
+        elif action == "color":
+            self.color = not self.color
+            self._persist()
+        elif action == "sound":
+            self.sound = not self.sound
+            self._persist()
+        elif action == "best":
+            lines = [("close", "Close")]
+            for key, _label, _c, _r, _m in DIFFICULTIES:
+                best = self.best.get(key)
+                shown = f"{best} s" if best is not None else "none"
+                lines.insert(-1, ("noop", f"{key}: {shown}"))
+            self.menu.open_modal("Best times", lines)
+        elif action == "about":
+            self.menu.open_modal("About Minesweeper", [("close", "Zwiegnet Minesweeper. Close")])
+        elif action == "noop":
+            return None
+        elif action in ("cols-", "cols+", "rows-", "rows+", "mines-", "mines+"):
+            field, sign = action.split("-") if action.endswith("-") else (action[:-1], "+")
+            # ids are cols- cols+ 
+            field = action[:-1]
+            delta = -1 if action.endswith("-") else 1
+            limits = {"cols": (9, 40), "rows": (9, 24), "mines": (1, 200)}
+            lo, hi = limits[field]
+            self._custom_edit[field] = max(lo, min(hi, self._custom_edit[field] + delta))
+            cap = self._custom_edit["cols"] * self._custom_edit["rows"] - 1
+            self._custom_edit["mines"] = min(self._custom_edit["mines"], cap)
+            self._custom_modal()
+        elif action == "custom-ok":
+            self.custom = dict(self._custom_edit)
+            self.custom["use"] = True
+            self.menu.close_modal()
+            self.new_game()
+        return None
+
+    def _custom_modal(self) -> None:
+        edit = self._custom_edit
+        self.menu.open_modal("Custom field", [
+            ("cols-", f"Columns {edit['cols']}   -"),
+            ("cols+", f"Columns {edit['cols']}   +"),
+            ("rows-", f"Rows {edit['rows']}   -"),
+            ("rows+", f"Rows {edit['rows']}   +"),
+            ("mines-", f"Mines {edit['mines']}   -"),
+            ("mines+", f"Mines {edit['mines']}   +"),
+            ("custom-ok", "Start this field"),
+            ("close", "Cancel"),
+        ])
+
+    def handle(self, event):
+        action = self.menu.handle(event)
+        if action == "menu":
+            return None
+        if action:
+            return self._menu(action)
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE and self.menu.modal is None:
+            return "back"
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_F2:
+            self.new_game()
+            return None
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and self.face_rect.collidepoint(event.pos):
+            self.face_down = True
+            return None
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1 and self.face_down:
+            inside = self.face_rect.collidepoint(event.pos)
+            self.face_down = False
+            if inside:
+                self.new_game()
+            return None
         if event.type == pygame.KEYDOWN:
             r, c = self.cursor
             if event.key == pygame.K_LEFT:
@@ -377,10 +486,9 @@ class Minesweeper:
             pygame.draw.arc(surf, (0, 0, 0), (center[0] - 7, center[1] + 1, 14, 10), 3.4, 6.0, 2)
 
     def draw(self, surf) -> None:
-        from ..classicui import GRAY, bevel, led_number, menu_bar
+        from ..classicui import GRAY, bevel, led_number
 
         surf.fill(GRAY)
-        menu_bar(surf, "Minesweeper", ["Game", "Beginner", "Intermediate", "Expert", "Help"])
         size, ox, oy = self.tile_geom()
         board_w = size * self.cols
         panel = pygame.Rect(ox - 8, 36, board_w + 16, 64)
@@ -388,10 +496,11 @@ class Minesweeper:
         rem = f"{self.remaining:03d}" if self.remaining >= 0 else f"-{abs(self.remaining):02d}"
         led_number(surf, rem, panel.x + 10, panel.y + 12)
         led_number(surf, f"{self.elapsed():03d}", panel.right - 82, panel.y + 12)
-        mood = {"play": "ok", "won": "won", "lost": "lost"}[self.state]
+        mood = "down" if self.face_down else {"play": "ok", "won": "won", "lost": "lost"}[self.state]
         face_box = pygame.Rect(0, 0, 36, 36)
         face_box.center = panel.center
-        bevel(surf, face_box, raised=True)
+        self.face_rect = face_box
+        bevel(surf, face_box, raised=not self.face_down)
         self._draw_face(surf, face_box.center, mood)
         field = pygame.Rect(ox - 6, oy - 6, board_w + 12, size * self.rows + 12)
         bevel(surf, field, raised=False, fill=(192, 192, 192))
@@ -405,8 +514,9 @@ class Minesweeper:
                     if (r, c) in self.mines:
                         self._draw_mine(surf, rect, hot=self.exploded == (r, c))
                     elif self.numbers[r][c] > 0:
+                        number_color = NUM_COLORS[self.numbers[r][c]] if self.color else (0, 0, 0)
                         glyph = font(max(14, size - 8), bold=True).render(
-                            str(self.numbers[r][c]), True, NUM_COLORS[self.numbers[r][c]]
+                            str(self.numbers[r][c]), True, number_color
                         )
                         surf.blit(glyph, glyph.get_rect(center=rect.center))
                 else:
@@ -416,6 +526,14 @@ class Minesweeper:
                     elif self.questions[r][c]:
                         q = font(max(14, size - 8), bold=True).render("?", True, (0, 0, 0))
                         surf.blit(q, q.get_rect(center=rect.center))
-        for button in self.buttons:
-            button.rect.y = HEIGHT - 46
-            button.draw(surf, accent=(self.buttons.index(button) == self.diff_index))
+        checks = []
+        names = ("beginner", "intermediate", "expert")
+        if not (isinstance(self.custom, dict) and self.custom.get("use")):
+            checks.append(names[self.diff_index])
+        if self.marks:
+            checks.append("marks")
+        if self.color:
+            checks.append("color")
+        if self.sound:
+            checks.append("sound")
+        self.menu.draw(surf, checked=checks)

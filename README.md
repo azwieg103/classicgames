@@ -70,13 +70,13 @@ The RPM is built in an AlmaLinux 10 container. It is noarch and depends on `pyth
 ```bash
 sudo dnf install -y epel-release
 sudo crb enable
-sudo dnf install ./classicgames-1.2.0-ZWIEGNET.1.el10.noarch.rpm
+sudo dnf install ./classicgames-1.2.1-ZWIEGNET.1.el10.noarch.rpm
 classicgames
 oz
 man classicgames
 ```
 
-The release tag looks like `classicgames-1.2.0-ZWIEGNET.1.el10`. Later builds of the same version increment the ZWIEGNET number (`ZWIEGNET.2.el10`, and so on). The same release also carries the source RPM and the Windows zip.
+The release tag looks like `classicgames-1.2.1-ZWIEGNET.1.el10`. Later builds of the same version increment the ZWIEGNET number (`ZWIEGNET.2.el10`, and so on). The same release also carries the source RPM and the Windows zip.
 
 Vendor and packager are Zwiegnet. There is no warranty.
 
@@ -100,6 +100,10 @@ A push to `main` runs `.github/workflows/build-rpm.yml`. One job builds and test
 After installation, search the application menu for Minesweeper, Solitaire, Pinball, Space Cadet, Rodent's Revenge, Oz, or Oregon Trail. Each game has its own `.desktop` file and command. Settings are stored per game in `~/.config/classicgames/<game>` on Linux (`$XDG_CONFIG_HOME` when that is set) and in `%APPDATA%\Zwiegnet\ClassicGames\<game>` on Windows.
 
 ## Changelog
+
+### 1.2.1
+
+Minesweeper's smiley starts a new game, including after a win or loss, and shows the pressed face while the mouse is down. F2 does the same. Every game's menu bar is clickable: Solitaire has Deal, Undo, Deck, and Options; Minesweeper has field size, marks, color, sound, and best times. Cadet Pinball keeps the ball inside the table at every plunger strength. Club pips, the solitaire status bar, and the menu titles are corrected.
 
 ### 1.2.0
 

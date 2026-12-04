@@ -419,6 +419,16 @@ class Westward:
         self.message = "An 1840s wagon road from Independence to the Willamette."
         self.hunt = None
         self.buttons: list[Button] = []
+        from ..classicui import MenuBar
+        self.menu = MenuBar([
+            ("Game", [
+                ("new", "New journey"),
+                ("save", "Save journey"),
+                (None, None),
+                ("exit", "Exit"),
+            ]),
+            ("Help", [("about", "About Westward Trail"), ("commands", "Commands")]),
+        ])
         saved = load("westward")
         trail_data = saved.get("trail")
         if isinstance(trail_data, dict) and trail_data.get("phase") not in (None, "store"):
@@ -435,8 +445,38 @@ class Westward:
             return
         save("westward", {"trail": self.trail.to_dict()})
 
+    def _menu(self, action):
+        if action == "exit":
+            return "back"
+        if action == "new":
+            self.trail = None
+            self.phase = "title"
+            self.message = "A new journey."
+            from ..settings import save
+            save("westward", {})
+        elif action == "save":
+            self._save()
+            self.message = "Journey saved."
+        elif action == "about":
+            self.menu.open_modal("About", [("close", "Zwiegnet wagon journey. Close")])
+        elif action == "commands":
+            self.menu.open_modal("Commands", [
+                ("noop", "Travel, rest, hunt, pace, rations"),
+                ("noop", "Ford, float, ferry, or wait at rivers"),
+                ("close", "Close"),
+            ])
+        return None
+
     def handle(self, event):
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+        action = self.menu.handle(event)
+        if action == "menu":
+            return None
+        if action and action != "noop":
+            result = self._menu(action)
+            if result:
+                return result
+            return None
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE and self.menu.modal is None:
             return "back"
         if self.phase == "title" and event.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
             if event.type == pygame.MOUSEBUTTONDOWN or event.key in (pygame.K_RETURN, pygame.K_SPACE):
@@ -692,6 +732,7 @@ class Westward:
         for button in self.buttons:
             if self.phase != "job":
                 button.draw(surf)
+        self.menu.draw(surf)
 
     def _title(self, surf) -> None:
         title = font(54, bold=True).render("Westward Trail", True, PRIMARY)

@@ -431,6 +431,14 @@ class OzGame:
         self.wrong = 0
         self.skills_used = []
         self.buttons = []
+        from ..classicui import MenuBar
+        self.menu = MenuBar([
+            ("Game", [
+                ("new", "New journey"),
+                ("exit", "Exit"),
+            ]),
+            ("Help", [("how", "How to play"), ("about", "About")]),
+        ])
         self._restore()
 
     def _persist(self) -> None:
@@ -576,8 +584,34 @@ class OzGame:
         bonus = {"pre": 50, "early": 80, "advanced": 120}.get(self.level, 0)
         return max(0, len(self.bag) * 100 - self.wrong * 5 + (bonus if self.phase == "wish" else 0))
 
+    def _menu(self, action):
+        if action == "exit":
+            return "back"
+        if action == "new":
+            self.phase = "title"
+            self.bag = []
+            self.level = None
+            self._persist()
+        elif action == "how":
+            self.menu.open_modal("How to play", [
+                ("noop", "Pick a reading level and a friend"),
+                ("noop", "Click a picture, then the word bag"),
+                ("close", "Close"),
+            ])
+        elif action == "about":
+            self.menu.open_modal("About", [("close", "Zwiegnet Reading Adventures: Oz. Close")])
+        return None
+
     def handle(self, event):
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+        action = self.menu.handle(event)
+        if action == "menu":
+            return None
+        if action and action != "noop":
+            result = self._menu(action)
+            if result:
+                return result
+            return None
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE and self.menu.modal is None:
             return "back"
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F2:
             self.__init__()
@@ -784,6 +818,7 @@ class OzGame:
             self._draw_play(surf)
         prompt = font(18, mono=True).render("C:\\OZ>", True, PRIMARY)
         surf.blit(prompt, (28, HEIGHT - 36))
+        self.menu.draw(surf)
 
     def _draw_title(self, surf) -> None:
         big = font(54, bold=True, mono=True).render("READING ADVENTURES", True, PRIMARY)
