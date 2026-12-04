@@ -695,20 +695,39 @@ class OzGame:
     def _draw_scene_art(self, surf, scene) -> None:
         panel = self._scene_rect()
         sky = {
-            "kansas": (170, 190, 200),
-            "cyclone": (90, 100, 120),
-            "poppy": (120, 180, 140),
-            "gate": (40, 120, 80),
-            "throne": (30, 90, 60),
-            "south": (180, 140, 170),
-        }.get(scene["id"], (120, 180, 220))
-        pygame.draw.rect(surf, sky, panel, border_radius=8)
-        ground = pygame.Rect(panel.x, panel.bottom - 90, panel.w, 90)
-        pygame.draw.rect(surf, (70, 140, 60), ground)
-        if scene["id"] in ("road", "munchkin", "corn"):
-            pygame.draw.rect(surf, GOLD, (panel.x + 40, panel.bottom - 48, panel.w - 80, 22))
-        title = font(20, bold=True).render(scene["place"], True, INK)
-        surf.blit(title, (panel.x + 12, panel.y + 8))
+            "kansas": (186, 206, 214),
+            "cyclone": (70, 78, 110),
+            "poppy": (150, 196, 150),
+            "gate": (36, 130, 78),
+            "throne": (24, 110, 64),
+            "south": (214, 170, 196),
+            "corn": (150, 196, 230),
+            "forest": (120, 160, 110),
+            "river": (120, 180, 220),
+        }.get(scene["id"], (130, 186, 230))
+        pygame.draw.rect(surf, sky, panel)
+        pygame.draw.rect(surf, (40, 24, 12), panel, 6)
+        for i in range(8):
+            pygame.draw.circle(surf, (255, 255, 255), (panel.x + 40 + i * 80, panel.y + 36 + (i % 3) * 8), 16)
+        ground = pygame.Rect(panel.x, panel.bottom - 110, panel.w, 110)
+        pygame.draw.rect(surf, (64, 150, 52), ground)
+        pygame.draw.rect(surf, (40, 110, 36), (panel.x, panel.bottom - 28, panel.w, 28))
+        if scene["id"] in ("road", "munchkin", "corn", "gate"):
+            pygame.draw.rect(surf, (230, 190, 40), (panel.x + 30, panel.bottom - 58, panel.w - 60, 26))
+            for i in range(12):
+                pygame.draw.rect(surf, (190, 140, 20), (panel.x + 36 + i * ((panel.w - 70) // 12), panel.bottom - 54, 18, 18), 1)
+        if scene["id"] == "cyclone":
+            pygame.draw.arc(surf, (40, 40, 60), panel.inflate(-80, -80), 0.4, 5.5, 18)
+        if scene["id"] in ("forest", "lionwood"):
+            for i in range(5):
+                tx = panel.x + 40 + i * 120
+                pygame.draw.rect(surf, (90, 60, 30), (tx, panel.centery, 14, 90))
+                pygame.draw.circle(surf, (30, 110, 40), (tx + 7, panel.centery), 28)
+        title = font(22, bold=True).render(scene["place"], True, (20, 16, 8))
+        banner = title.get_rect(topleft=(panel.x + 16, panel.y + 10)).inflate(16, 8)
+        pygame.draw.rect(surf, (255, 244, 210), banner)
+        pygame.draw.rect(surf, (40, 24, 12), banner, 2)
+        surf.blit(title, (panel.x + 24, panel.y + 14))
 
     def draw(self, surf) -> None:
         surf.fill((8, 12, 10))

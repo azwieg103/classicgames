@@ -666,9 +666,17 @@ class Westward:
     def _road(self, surf) -> None:
         trail = self.trail
         self._sky(surf)
-        self._wagon(surf, 80, 430)
-        panel = pygame.Rect(520, CHROME_H + 16, 550, 430)
-        draw_panel(surf, panel)
+        # Horizon band and scrolling prairie, in the style of the 1990 wagon screen.
+        pygame.draw.rect(surf, (86, 140, 70), (0, CHROME_H + 250, WIDTH, 230))
+        for i in range(18):
+            pygame.draw.line(surf, (64, 110, 50), (i * 70, CHROME_H + 280), (i * 70 + 30, CHROME_H + 470), 2)
+        self._wagon(surf, 70 + (trail.day * 17) % 220, 390)
+        ox = 40 + (trail.day * 17) % 220
+        pygame.draw.ellipse(surf, (120, 72, 36), (ox, 400, 34, 18))
+        pygame.draw.ellipse(surf, (150, 90, 40), (ox + 28, 404, 30, 16))
+        panel = pygame.Rect(430, 36, 640, 300)
+        pygame.draw.rect(surf, (0, 0, 0), panel)
+        pygame.draw.rect(surf, (180, 180, 140), panel, 2)
         alive = len(trail.alive())
         lines = [
             f"{trail.leader}  ·  {trail.job[1]}",
@@ -687,9 +695,8 @@ class Westward:
         for miles, name, _kind, _ferry, _text in LANDMARKS:
             if trail.miles >= miles:
                 here = name
-        surf.blit(font(20, bold=True).render(here, True, PRIMARY), (panel.x + 16, y + 6))
-        # progress
-        bar = pygame.Rect(panel.x + 16, panel.bottom - 36, panel.w - 32, 12)
+        surf.blit(font(20, bold=True).render(here, True, PRIMARY), (panel.x + 16, y))
+        bar = pygame.Rect(panel.x + 16, y + 28, panel.w - 32, 12)
         pygame.draw.rect(surf, BORDER, bar, border_radius=4)
         fill = bar.copy()
         fill.w = int(bar.w * min(1, trail.miles / END_MILES))

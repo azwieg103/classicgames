@@ -7,6 +7,7 @@ counter follow the usual rules.
 
 from __future__ import annotations
 
+import math
 import random
 import time
 
@@ -39,14 +40,14 @@ DIFFICULTIES = (
 )
 
 NUM_COLORS = {
-    1: (80, 150, 255),
-    2: (0, 196, 78),
-    3: (230, 70, 70),
-    4: (170, 120, 255),
-    5: (200, 90, 40),
-    6: (40, 190, 190),
-    7: (230, 230, 230),
-    8: (150, 150, 150),
+    1: (0, 0, 255),
+    2: (0, 128, 0),
+    3: (255, 0, 0),
+    4: (0, 0, 128),
+    5: (128, 0, 0),
+    6: (0, 128, 128),
+    7: (0, 0, 0),
+    8: (128, 128, 128),
 }
 
 
@@ -198,13 +199,13 @@ class Minesweeper:
             self.flags[r][c] = True
 
     def tile_geom(self):
-        max_w = WIDTH - 48
-        max_h = HEIGHT - CHROME_H - 120
-        size = max(18, min(52, max_w // self.cols, max_h // self.rows))
+        max_w = WIDTH - 64
+        max_h = HEIGHT - 168
+        size = max(16, min(32, max_w // self.cols, max_h // self.rows))
         board_w = size * self.cols
         board_h = size * self.rows
         ox = (WIDTH - board_w) // 2
-        oy = CHROME_H + 74
+        oy = 108
         return size, ox, oy
 
     def cell_at(self, pos):
@@ -291,57 +292,94 @@ class Minesweeper:
                 pygame.draw.circle(surf, colors[i], cell.center, max(2, size // 5))
 
     def _draw_mine(self, surf, rect, hot=False) -> None:
-        color = DANGER if hot else (80, 90, 100)
-        pygame.draw.circle(surf, color, rect.center, max(3, rect.w // 2 - 6))
-        pygame.draw.circle(surf, GOLD, (rect.centerx - 2, rect.centery - 2), max(1, rect.w // 10))
+        cx, cy = rect.center
+        r = max(4, rect.w // 2 - 5)
+        for i in range(8):
+            ang = i * 3.14159 / 4
+            x2 = cx + int(math.cos(ang) * (r + 3))
+            y2 = cy + int(math.sin(ang) * (r + 3))
+            pygame.draw.line(surf, (0, 0, 0), (cx, cy), (x2, y2), 2)
+        pygame.draw.circle(surf, (20, 20, 20) if not hot else (180, 0, 0), (cx, cy), r)
+        pygame.draw.circle(surf, (255, 255, 255), (cx - 2, cy - 2), max(1, r // 4))
 
     def _draw_flag(self, surf, rect) -> None:
-        x, y = rect.centerx, rect.centery
-        pygame.draw.line(surf, TEXT, (x - 2, y + rect.h // 3 - 4), (x - 2, y - rect.h // 3), 2)
+        x, y = rect.centerx - 1, rect.centery
+        pygame.draw.line(surf, (0, 0, 0), (x, y + rect.h // 3 - 2), (x, y - rect.h // 3 + 2), 2)
         pygame.draw.polygon(
             surf,
-            PRIMARY,
-            [(x - 2, y - rect.h // 3), (x + rect.w // 4, y - rect.h // 5), (x - 2, y - 2)],
+            (220, 0, 0),
+            [(x, y - rect.h // 3 + 2), (x + rect.w // 3, y - rect.h // 6), (x, y - 1)],
         )
+        pygame.draw.line(surf, (0, 0, 0), (x - 5, y + rect.h // 3 - 2), (x + 5, y + rect.h // 3 - 2), 2)
+
+    def _draw_face(self, surf, center, mood) -> None:
+        pygame.draw.circle(surf, (255, 220, 0), center, 16)
+        pygame.draw.circle(surf, (0, 0, 0), center, 16, 1)
+        if mood == "lost":
+            eyes = ("x", "x")
+            mouth = "flat"
+        elif mood == "won":
+            eyes = ("o", "o")
+            mouth = "smile"
+        elif mood == "down":
+            eyes = ("o", "o")
+            mouth = "oh"
+        else:
+            eyes = ("o", "o")
+            mouth = "smile"
+        for dx, eye in ((-6, eyes[0]), (6, eyes[1])):
+            if eye == "x":
+                pygame.draw.line(surf, (0, 0, 0), (center[0] + dx - 3, center[1] - 6), (center[0] + dx + 3, center[1] - 1), 2)
+                pygame.draw.line(surf, (0, 0, 0), (center[0] + dx + 3, center[1] - 6), (center[0] + dx - 3, center[1] - 1), 2)
+            else:
+                pygame.draw.circle(surf, (0, 0, 0), (center[0] + dx, center[1] - 4), 2)
+        if mouth == "oh":
+            pygame.draw.circle(surf, (0, 0, 0), (center[0], center[1] + 6), 4, 1)
+        elif mouth == "flat":
+            pygame.draw.line(surf, (0, 0, 0), (center[0] - 6, center[1] + 7), (center[0] + 6, center[1] + 7), 2)
+        else:
+            pygame.draw.arc(surf, (0, 0, 0), (center[0] - 7, center[1] + 1, 14, 10), 3.4, 6.0, 2)
 
     def draw(self, surf) -> None:
-        surf.fill(BG)
-        draw_chrome(surf, "Minesweeper", "Left reveal   Right flag   1 2 3 size   Esc menu")
-        size, ox, oy = self.tile_geom()
-        counter = font(28, bold=True, mono=True)
-        rem = f"{max(-99, self.remaining):03d}" if self.remaining >= 0 else f"-{abs(self.remaining):02d}"
-        rem_s = counter.render(rem, True, DANGER if self.remaining < 0 else PRIMARY)
-        tim_s = counter.render(f"{self.elapsed():03d}", True, PRIMARY)
-        pygame.draw.rect(surf, INK, (ox, CHROME_H + 12, 92, 48), border_radius=6)
-        pygame.draw.rect(surf, INK, (ox + size * self.cols - 92, CHROME_H + 12, 92, 48), border_radius=6)
-        surf.blit(rem_s, rem_s.get_rect(center=(ox + 46, CHROME_H + 36)))
-        surf.blit(tim_s, tim_s.get_rect(center=(ox + size * self.cols - 46, CHROME_H + 36)))
-        status = {"play": "Find every safe square", "won": "Field clear", "lost": "A mine went off"}[self.state]
-        label = font(18, bold=True).render(status, True, PRIMARY if self.state == "won" else TEXT)
-        surf.blit(label, label.get_rect(center=(WIDTH // 2, CHROME_H + 36)))
+        from ..classicui import GRAY, bevel, led_number, menu_bar
 
+        surf.fill(GRAY)
+        menu_bar(surf, "Minesweeper", ["Game", "Beginner", "Intermediate", "Expert", "Help"])
+        size, ox, oy = self.tile_geom()
+        board_w = size * self.cols
+        panel = pygame.Rect(ox - 8, 36, board_w + 16, 64)
+        bevel(surf, panel, raised=False)
+        rem = f"{self.remaining:03d}" if self.remaining >= 0 else f"-{abs(self.remaining):02d}"
+        led_number(surf, rem, panel.x + 10, panel.y + 12)
+        led_number(surf, f"{self.elapsed():03d}", panel.right - 82, panel.y + 12)
+        mood = {"play": "ok", "won": "won", "lost": "lost"}[self.state]
+        face_box = pygame.Rect(0, 0, 36, 36)
+        face_box.center = panel.center
+        bevel(surf, face_box, raised=True)
+        self._draw_face(surf, face_box.center, mood)
+        field = pygame.Rect(ox - 6, oy - 6, board_w + 12, size * self.rows + 12)
+        bevel(surf, field, raised=False, fill=(192, 192, 192))
         for r in range(self.rows):
             for c in range(self.cols):
-                rect = pygame.Rect(ox + c * size, oy + r * size, size - 1, size - 1)
+                rect = pygame.Rect(ox + c * size, oy + r * size, size, size)
+                inner = rect.inflate(-2, -2)
                 if self.revealed[r][c]:
-                    pygame.draw.rect(surf, (32, 38, 48), rect, border_radius=2)
+                    pygame.draw.rect(surf, (192, 192, 192), rect)
+                    pygame.draw.rect(surf, (128, 128, 128), rect, 1)
                     if (r, c) in self.mines:
                         self._draw_mine(surf, rect, hot=self.exploded == (r, c))
                     elif self.numbers[r][c] > 0:
-                        glyph = font(max(12, size - 16), bold=True).render(
+                        glyph = font(max(14, size - 8), bold=True).render(
                             str(self.numbers[r][c]), True, NUM_COLORS[self.numbers[r][c]]
                         )
                         surf.blit(glyph, glyph.get_rect(center=rect.center))
                 else:
-                    pygame.draw.rect(surf, (54, 66, 78), rect, border_radius=3)
-                    pygame.draw.line(surf, (90, 110, 120), rect.topleft, (rect.right - 2, rect.top), 2)
+                    bevel(surf, inner, raised=True)
                     if self.flags[r][c]:
                         self._draw_flag(surf, rect)
                     elif self.questions[r][c]:
-                        q = font(max(12, size - 14), bold=True).render("?", True, GOLD)
+                        q = font(max(14, size - 8), bold=True).render("?", True, (0, 0, 0))
                         surf.blit(q, q.get_rect(center=rect.center))
-                if self.cursor == (r, c):
-                    pygame.draw.rect(surf, PRIMARY, rect, 2, border_radius=3)
         for button in self.buttons:
+            button.rect.y = HEIGHT - 46
             button.draw(surf, accent=(self.buttons.index(button) == self.diff_index))
-        draw_panel(surf, (24, HEIGHT - 92, WIDTH - 48, 0))

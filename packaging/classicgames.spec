@@ -67,5 +67,7 @@ install -m 0644 assets/zwiegnet/zwiegnet-mark.svg %{buildroot}%{_datadir}/icons/
 %{_datadir}/icons/hicolor/scalable/apps/classicgames.svg
 
 %changelog
+* Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.1.0-ZWIEGNET.1.el10
+- Closer classic layouts, colors, and original high-fidelity art for all six games.
 * Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.0.0-ZWIEGNET.1.el10
 - Initial Zwiegnet release of the six classic games.

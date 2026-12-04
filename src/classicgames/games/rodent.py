@@ -357,30 +357,35 @@ class Rodent:
         pygame.draw.rect(surf, (150, 110, 60), (rect.centerx - 10, rect.bottom - 36, 28, 20), border_radius=3)
 
     def _mouse(self, surf, rect) -> None:
-        pygame.draw.ellipse(surf, (120, 90, 70), rect)
-        pygame.draw.circle(surf, (90, 60, 50), (rect.right - 6, rect.centery), max(4, rect.h // 3))
-        pygame.draw.circle(surf, (40, 20, 20), (rect.x + 8, rect.y + 6), 4)
-        pygame.draw.circle(surf, (40, 20, 20), (rect.x + 8, rect.bottom - 6), 4)
-        pygame.draw.circle(surf, INK_EYE, (rect.right - 8, rect.centery - 2), 2)
+        body = (196, 176, 150)
+        pygame.draw.ellipse(surf, (40, 28, 20), rect.inflate(2, 2))
+        pygame.draw.ellipse(surf, body, rect)
+        pygame.draw.circle(surf, body, (rect.right - 4, rect.centery), max(5, rect.h // 3))
+        pygame.draw.circle(surf, (255, 170, 170), (rect.right - 2, rect.centery), 3)
+        pygame.draw.circle(surf, (40, 28, 20), (rect.x + 6, rect.y + 2), 5)
+        pygame.draw.circle(surf, (40, 28, 20), (rect.x + 6, rect.bottom - 2), 5)
+        pygame.draw.circle(surf, (20, 12, 12), (rect.right - 8, rect.centery - 2), 2)
+        pygame.draw.line(surf, (90, 60, 40), (rect.x + 4, rect.centery), (rect.x - 8, rect.centery - 6), 2)
 
     def _cat(self, surf, rect) -> None:
-        pygame.draw.ellipse(surf, (210, 120, 50), rect)
-        ear = max(4, rect.w // 5)
-        pygame.draw.polygon(surf, (210, 120, 50), [(rect.x + 6, rect.y + 6), (rect.x + 4, rect.y - ear), (rect.x + 16, rect.y + 4)])
-        pygame.draw.polygon(
-            surf,
-            (210, 120, 50),
-            [(rect.right - 16, rect.y + 4), (rect.right - 4, rect.y - ear), (rect.right - 6, rect.y + 6)],
-        )
-        pygame.draw.circle(surf, (40, 20, 20), (rect.centerx - 6, rect.centery), 2)
-        pygame.draw.circle(surf, (40, 20, 20), (rect.centerx + 6, rect.centery), 2)
+        fur = (230, 130, 30)
+        pygame.draw.ellipse(surf, (90, 40, 10), rect.inflate(2, 2))
+        pygame.draw.ellipse(surf, fur, rect)
+        ear = max(6, rect.w // 4)
+        pygame.draw.polygon(surf, fur, [(rect.x + 8, rect.y + 8), (rect.x + 2, rect.y - ear), (rect.x + 18, rect.y + 2)])
+        pygame.draw.polygon(surf, fur, [(rect.right - 18, rect.y + 2), (rect.right - 2, rect.y - ear), (rect.right - 8, rect.y + 8)])
+        pygame.draw.circle(surf, (40, 20, 10), (rect.centerx - 6, rect.centery - 1), 2)
+        pygame.draw.circle(surf, (40, 20, 10), (rect.centerx + 6, rect.centery - 1), 2)
+        pygame.draw.polygon(surf, (180, 40, 40), [(rect.centerx, rect.centery + 2), (rect.centerx - 3, rect.centery + 6), (rect.centerx + 3, rect.centery + 6)])
 
     def _tile_rect(self, r, c, origin, size):
         return pygame.Rect(origin[0] + c * size, origin[1] + r * size, size - 1, size - 1)
 
     def draw(self, surf) -> None:
-        surf.fill(BG)
-        draw_chrome(surf, "Rodent's Revenge", "Arrows push   R resets the pantry   Esc menu")
+        from ..classicui import GRAY, menu_bar
+
+        surf.fill((32, 64, 128))
+        menu_bar(surf, "Rodent's Revenge", ["Game", "Restart", "Help"])
         size = min(48, (WIDTH - 360) // self.cols, (HEIGHT - CHROME_H - 120) // self.rows)
         board_w = size * self.cols
         board_h = size * self.rows
@@ -389,23 +394,31 @@ class Rodent:
             for c in range(self.cols):
                 rect = self._tile_rect(r, c, origin, size)
                 cell = self.grid[r][c]
-                floor = (70, 54, 36) if (r + c) % 2 == 0 else (62, 48, 32)
-                pygame.draw.rect(surf, (36, 28, 22) if cell == "#" else floor, rect)
+                floor = (214, 176, 112) if (r + c) % 2 == 0 else (196, 154, 92)
+                pygame.draw.rect(surf, (48, 72, 140) if cell == "#" else floor, rect)
                 if cell == "#":
-                    pygame.draw.rect(surf, (70, 78, 86), rect.inflate(-6, -6), border_radius=2)
+                    brick = rect.inflate(-4, -4)
+                    pygame.draw.rect(surf, (70, 104, 180), brick)
+                    pygame.draw.line(surf, (30, 48, 100), brick.midleft, brick.midright, 1)
                 elif cell == "B":
-                    pygame.draw.rect(surf, (168, 122, 64), rect.inflate(-8, -8), border_radius=3)
-                    pygame.draw.rect(surf, MARK_GREEN, rect.inflate(-8, -8), 2, border_radius=3)
+                    crate = rect.inflate(-6, -6)
+                    pygame.draw.rect(surf, (150, 96, 42), crate)
+                    pygame.draw.rect(surf, (90, 54, 20), crate, 2)
+                    pygame.draw.line(surf, (210, 160, 90), crate.topleft, crate.topright, 2)
+                    pygame.draw.line(surf, (90, 54, 20), crate.topleft, crate.bottomright, 1)
+                    pygame.draw.line(surf, (90, 54, 20), crate.topright, crate.bottomleft, 1)
                 elif cell == "Y":
-                    pygame.draw.circle(surf, PRIMARY, rect.center, size // 4)
-                    pygame.draw.circle(surf, TEXT, rect.center, size // 4, 2)
+                    pygame.draw.circle(surf, (220, 60, 90), rect.center, size // 4)
+                    pygame.draw.circle(surf, (255, 180, 200), (rect.centerx - 3, rect.centery - 3), max(2, size // 10))
+                    pygame.draw.circle(surf, (120, 20, 40), rect.center, size // 4, 2)
                 elif cell == "T":
-                    pygame.draw.line(surf, (200, 70, 70), rect.midleft, rect.midright, 2)
+                    pygame.draw.rect(surf, (70, 70, 78), (rect.x + 6, rect.centery, rect.w - 12, 4))
                     pygame.draw.polygon(
                         surf,
-                        (180, 50, 50),
-                        [(rect.centerx - 8, rect.centery), (rect.centerx + 8, rect.centery), (rect.centerx, rect.centery - 10)],
+                        (170, 40, 40),
+                        [(rect.centerx - 7, rect.centery), (rect.centerx + 7, rect.centery), (rect.centerx, rect.centery - 12)],
                     )
+                    pygame.draw.circle(surf, (230, 200, 40), (rect.centerx, rect.centery - 2), 3)
                 elif cell == "+":
                     pygame.draw.polygon(
                         surf,

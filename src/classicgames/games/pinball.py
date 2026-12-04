@@ -127,6 +127,11 @@ class Pinball:
         self.multi_time = 0.0
         self.flash = []
         self.message = "Hold Space, then launch"
+        self.on_ramp = None
+        self.ramp_t = 0.0
+        self.bumper_hits = 0
+        self.ramps_done = set()
+        self.mission_name = "Launch Drill"
         for target in self.targets:
             target["down"] = False
         self.state = "play"
@@ -137,7 +142,7 @@ class Pinball:
     def _update_flipper(self, angle, omega_box, active, rest, raised, dt):
         target = raised if active else rest
         prev = angle
-        speed = 14.0
+        speed = 22.0
         if target > angle:
             angle = min(target, angle + speed * dt)
         else:
@@ -172,10 +177,14 @@ class Pinball:
                 self.ball["x"], self.ball["y"] = 380, 560 - self.power * 24
                 self.ball["vx"] = self.ball["vy"] = 0.0
         for _ in range(sub):
+            if self.on_ramp and not self.locked:
+                self._ride_ramp(h)
+                continue
             if not self.locked:
                 self.ball["vy"] += GRAVITY * h
                 self.ball["x"] += self.ball["vx"] * h
                 self.ball["y"] += self.ball["vy"] * h
+                self._check_ramp_entry()
             self.left_angle, self.left_omega = self._update_flipper(
                 self.left_angle, None, left, 0.55, -0.55, h
             )
@@ -207,6 +216,48 @@ class Pinball:
                 self.multi = 1
         self.flash = [(x, y, t - dt, text) for x, y, t, text in self.flash if t - dt > 0]
 
+    def _check_ramp_entry(self) -> None:
+        ball = self.ball
+        if ball["vy"] > -60:
+            return
+        mouths = (
+            ("port", 55, 470, 36),
+            ("starboard", 300, 455, 34),
+        )
+        for name, mx, my, rad in mouths:
+            if math.hypot(ball["x"] - mx, ball["y"] - my) < rad:
+                self.on_ramp = name
+                self.ramp_t = 0.0
+                self.ramps_done.add(name)
+                self._add(500, mx, my - 20)
+                if len(self.ramps_done) == 2:
+                    self.message = "Both ramps surveyed"
+                    self.multi = max(self.multi, 2)
+                    self.multi_time = max(self.multi_time, 15)
+                return
+
+    def _ride_ramp(self, dt) -> None:
+        paths = {
+            "port": ((55, 470), (48, 320), (90, 180), (150, 96), (190, 150)),
+            "starboard": ((300, 455), (340, 300), (320, 160), (240, 90), (210, 160)),
+        }
+        path = paths[self.on_ramp]
+        self.ramp_t += dt * 1.6
+        if self.ramp_t >= len(path) - 1:
+            end = path[-1]
+            prev = path[-2]
+            self.ball["x"], self.ball["y"] = end
+            self.ball["vx"] = (end[0] - prev[0]) * 6
+            self.ball["vy"] = (end[1] - prev[1]) * 6
+            self.on_ramp = None
+            return
+        i = int(self.ramp_t)
+        frac = self.ramp_t - i
+        a, b = path[i], path[i + 1]
+        self.ball["x"] = a[0] + (b[0] - a[0]) * frac
+        self.ball["y"] = a[1] + (b[1] - a[1]) * frac
+        self.ball["vx"] = self.ball["vy"] = 0
+
     def _add(self, points, x, y) -> None:
         gained = points * self.multi
         self.score += gained
@@ -229,6 +280,10 @@ class Pinball:
                 # Kick so a slow rest never sticks inside a bumper.
                 ball["vx"] += nx * 80
                 ball["vy"] += ny * 80
+                self.bumper_hits += 1
+                if self.bumper_hits in (5, 12):
+                    self._add(1000, bumper["x"], bumper["y"] - 46)
+                    self.message = "Bumper watch logged"
                 self._add(bumper["points"], bumper["x"], bumper["y"] - 30)
 
     def _targets(self) -> None:
@@ -333,78 +388,93 @@ class Pinball:
         return (self.origin[0] + x, self.origin[1] + y)
 
     def draw(self, surf) -> None:
-        surf.fill(BG)
-        draw_chrome(surf, "Cadet Pinball", "Arrows flip   Space launches   R resets   Esc menu")
+        from ..classicui import metal_ball
+
+        surf.fill((18, 18, 28))
         ox, oy = self.origin
-        table = pygame.Rect(ox, oy, self.tw, self.th)
-        pygame.draw.rect(surf, (8, 18, 38), table, border_radius=18)
-        pygame.draw.rect(surf, MARK_GREEN, table, 3, border_radius=18)
-        # Stars and a small original planet, not a copied backglass.
-        rng = pygame.math.Vector2
-        for i, (sx, sy) in enumerate(((40, 50), (120, 40), (200, 60), (280, 36), (90, 100), (240, 90))):
-            px, py = self._to_screen(sx, sy)
-            pygame.draw.circle(surf, (180, 220, 255) if i % 2 == 0 else GOLD, (px, py), 2)
-        planet = self._to_screen(70, 70)
-        pygame.draw.circle(surf, (40, 80, 120), planet, 16)
-        pygame.draw.circle(surf, PRIMARY, planet, 16, 2)
+        table = pygame.Rect(ox - 18, oy - 10, self.tw + 36, self.th + 24)
+        pygame.draw.rect(surf, (92, 58, 28), table, border_radius=16)
+        pygame.draw.rect(surf, (48, 28, 12), table, 8, border_radius=16)
+        play = pygame.Rect(ox, oy, self.tw, self.th)
+        pygame.draw.rect(surf, (10, 24, 72), play, border_radius=12)
+        for i in range(28):
+            sx = 20 + (i * 47) % (self.tw - 30)
+            sy = 30 + (i * 89) % (self.th - 80)
+            pygame.draw.circle(surf, (180, 200, 255), self._to_screen(sx, sy), 1)
+        for path, color in (
+            (((55, 470), (48, 320), (90, 180), (150, 96)), (210, 180, 80)),
+            (((300, 455), (340, 300), (320, 160), (240, 90)), (180, 190, 210)),
+        ):
+            pts = [self._to_screen(*point) for point in path]
+            pygame.draw.lines(surf, (40, 40, 50), False, pts, 10)
+            pygame.draw.lines(surf, color, False, pts, 3)
         for a, b in self.walls:
-            pygame.draw.line(surf, (120, 200, 170), self._to_screen(*a), self._to_screen(*b), 3)
-        for bumper in self.bumpers:
+            pygame.draw.line(surf, (230, 200, 140), self._to_screen(*a), self._to_screen(*b), 5)
+            pygame.draw.line(surf, (90, 60, 30), self._to_screen(*a), self._to_screen(*b), 1)
+        colors = ((220, 40, 40), (240, 190, 40), (40, 90, 210))
+        for bumper, color in zip(self.bumpers, colors):
             center = self._to_screen(bumper["x"], bumper["y"])
-            pygame.draw.circle(surf, (20, 60, 50), center, bumper["r"])
-            pygame.draw.circle(surf, PRIMARY, center, bumper["r"], 3)
-            pygame.draw.circle(surf, GOLD, center, 6)
+            pygame.draw.circle(surf, (30, 30, 40), center, bumper["r"] + 4)
+            pygame.draw.circle(surf, color, center, bumper["r"])
+            pygame.draw.circle(surf, (255, 255, 255), (center[0] - 6, center[1] - 6), 5)
+            pygame.draw.circle(surf, (20, 20, 20), center, bumper["r"], 2)
         for target in self.targets:
-            rect = pygame.Rect(0, 0, target["w"], target["h"])
-            rect.topleft = self._to_screen(target["x"], target["y"])
-            color = (40, 50, 60) if target["down"] else PRIMARY
-            pygame.draw.rect(surf, color, rect, border_radius=3)
+            rect = pygame.Rect(0, 0, target["w"], 16 if not target["down"] else 6)
+            rect.topleft = self._to_screen(target["x"], target["y"] + (8 if target["down"] else 0))
+            pygame.draw.rect(surf, (20, 20, 20), rect.inflate(2, 2))
+            pygame.draw.rect(surf, (250, 250, 250) if not target["down"] else (80, 80, 90), rect)
             if not target["down"]:
-                glyph = font(12, bold=True).render(target["letter"], True, INK)
+                glyph = font(13, bold=True).render(target["letter"], True, (20, 40, 120))
                 surf.blit(glyph, glyph.get_rect(center=rect.center))
+        pygame.draw.polygon(surf, (180, 30, 30), [self._to_screen(80, 520), self._to_screen(130, 500), self._to_screen(100, 575)])
+        pygame.draw.polygon(surf, (180, 30, 30), [self._to_screen(340, 520), self._to_screen(290, 500), self._to_screen(320, 575)])
         for pivot, angle in ((self.left_pivot, self.left_angle), (self.right_pivot, self.right_angle)):
             tip = self._flipper_tip(pivot, angle)
-            pygame.draw.line(surf, GOLD, self._to_screen(*pivot), self._to_screen(*tip), 8)
-            pygame.draw.circle(surf, GOLD, self._to_screen(*pivot), 6)
+            pygame.draw.line(surf, (20, 20, 20), self._to_screen(*pivot), self._to_screen(*tip), 12)
+            pygame.draw.line(surf, (245, 210, 40), self._to_screen(*pivot), self._to_screen(*tip), 8)
+            pygame.draw.circle(surf, (245, 210, 40), self._to_screen(*pivot), 7)
         if self.state == "play":
-            center = self._to_screen(self.ball["x"], self.ball["y"])
-            pygame.draw.circle(surf, (230, 240, 245), center, BALL_R)
-            pygame.draw.circle(surf, PRIMARY, center, BALL_R, 2)
-        # Plunger
-        plunger = pygame.Rect(0, 0, 18, 28 + int(self.power * 24))
-        plunger.midtop = self._to_screen(380, 575)
-        pygame.draw.rect(surf, (180, 190, 200), plunger, border_radius=4)
+            metal_ball(surf, self._to_screen(self.ball["x"], self.ball["y"]), BALL_R + 1)
+        plunger = pygame.Rect(0, 0, 16, 36 + int(self.power * 28))
+        plunger.midtop = self._to_screen(380, 568)
+        pygame.draw.rect(surf, (200, 200, 210), plunger, border_radius=3)
+        pygame.draw.rect(surf, (80, 80, 90), plunger, 1, border_radius=3)
         for x, y, _t, text in self.flash:
-            label = font(16, bold=True).render(text, True, GOLD)
+            label = font(16, bold=True).render(text, True, (255, 230, 80))
             surf.blit(label, self._to_screen(x, y))
-        panel = pygame.Rect(36, CHROME_H + 16, 240, 520)
-        pygame.draw.rect(surf, BG_CODE, panel, border_radius=12)
-        pygame.draw.rect(surf, BORDER, panel, 1, border_radius=12)
-        lines = [
-            ("CADET TABLE", PRIMARY, 22, True),
-            (f"Score  {self.score}", TEXT, 20, True),
-            (f"Balls  {max(0, self.balls)}", TEXT, 20, False),
-            (f"Rank  {self.rank_title()}", GOLD, 20, True),
-            (f"Mission  {self.mission}", PRIMARY, 18, False),
-            ("Multiplier  x" + str(self.multi), TEXT, 18, False),
-            (self.message, MUTED, 16, False),
-        ]
-        y = panel.y + 18
-        for text, color, size, bold in lines:
-            img = font(size, bold=bold).render(text, True, color)
-            surf.blit(img, (panel.x + 16, y))
-            y += size + 14
-        help_lines = (
-            "Left arrow raises the port flipper.",
-            "Right arrow raises the starboard flipper.",
-            "Hold Space to charge the plunger.",
-            "Drop every CADET target to log a mission.",
-        )
+        panel = pygame.Rect(24, 24, 250, 680)
+        pygame.draw.rect(surf, (36, 24, 16), panel, border_radius=8)
+        pygame.draw.rect(surf, (120, 86, 40), panel, 4, border_radius=8)
+        inner = panel.inflate(-18, -18)
+        pygame.draw.rect(surf, (8, 16, 28), inner)
+        y = inner.y + 12
+        surf.blit(font(22, bold=True).render("CADET PINBALL", True, (255, 214, 80)), (inner.x + 12, y))
+        y += 36
+        surf.blit(font(28, bold=True, mono=True).render(f"{self.score:08d}", True, (255, 48, 48)), (inner.x + 12, y))
+        y += 44
+        for line, color in (
+            (f"BALL {max(0, self.balls)}", (220, 220, 230)),
+            (self.rank_title().upper(), (255, 214, 80)),
+            (f"MISSION {self.mission}", (120, 210, 255)),
+            (self.mission_name, (180, 220, 255)),
+            (f"x{self.multi}  bumpers {self.bumper_hits}", (200, 200, 210)),
+        ):
+            surf.blit(font(16, bold=True).render(line, True, color), (inner.x + 12, y))
+            y += 24
         y += 8
-        for line in help_lines:
-            img = font(15).render(line, True, MUTED)
-            surf.blit(img, (panel.x + 16, y))
+        lights = (
+            ("Launch lane", True),
+            ("Port ramp", "port" in self.ramps_done),
+            ("Starboard ramp", "starboard" in self.ramps_done),
+            ("CADET bank", all(item["down"] for item in self.targets)),
+        )
+        for name, done in lights:
+            mark = "*" if done else "-"
+            color = (140, 220, 140) if done else (140, 150, 170)
+            surf.blit(font(15).render(f"{mark}  {name}", True, color), (inner.x + 12, y))
             y += 22
+        surf.blit(font(15).render(self.message, True, (200, 210, 220)), (inner.x + 12, inner.bottom - 70))
+        surf.blit(font(14).render("Arrows flip   Space launch", True, (150, 160, 170)), (inner.x + 12, inner.bottom - 40))
         if self.state == "over":
-            over = font(28, bold=True).render("Watch complete", True, GOLD)
-            surf.blit(over, over.get_rect(center=table.center))
+            over = font(28, bold=True).render("Game over", True, (255, 214, 80))
+            surf.blit(over, over.get_rect(center=play.center))

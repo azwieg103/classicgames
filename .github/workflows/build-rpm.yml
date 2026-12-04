@@ -40,6 +40,9 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - name: Require README screenshots, changelog, and install steps
+        run: python3 scripts/check-readme.py
+
       - name: Select next ZWIEGNET rebuild number
         id: release
         env:
@@ -141,6 +144,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Require README screenshots, changelog, and install steps
+        run: python scripts/check-readme.py
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -291,6 +297,8 @@ jobs:
           The Windows zip contains classicgames.exe and oz.exe. oz starts Zwiegnet Reading Adventures: Oz.
 
           Games: Cadet Pinball, Minesweeper, Solitaire, Rodent's Revenge, Zwiegnet Reading Adventures: Oz, and Westward Trail. Original code and art. Not affiliated with Microsoft, MECC, Davidson, or MGM.
+
+          README.md for this version includes fresh screenshots, the changelog, and install instructions. The workflow runs scripts/check-readme.py and will not publish if those are missing.
           EOF
           )
           if gh release view "$tag" >/dev/null 2>&1; then

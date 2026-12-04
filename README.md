@@ -70,13 +70,13 @@ The RPM is built in an AlmaLinux 10 container. It is noarch and depends on `pyth
 ```bash
 sudo dnf install -y epel-release
 sudo crb enable
-sudo dnf install ./classicgames-1.0.0-ZWIEGNET.1.el10.noarch.rpm
+sudo dnf install ./classicgames-1.1.0-ZWIEGNET.1.el10.noarch.rpm
 classicgames
 oz
 man classicgames
 ```
 
-The release tag looks like `classicgames-1.0.0-ZWIEGNET.1.el10`. Later builds of the same version increment the ZWIEGNET number (`ZWIEGNET.2.el10`, and so on). The same release also carries the source RPM and the Windows zip.
+The release tag looks like `classicgames-1.1.0-ZWIEGNET.1.el10`. Later builds of the same version increment the ZWIEGNET number (`ZWIEGNET.2.el10`, and so on). The same release also carries the source RPM and the Windows zip.
 
 Vendor and packager are Zwiegnet. There is no warranty.
 
@@ -96,6 +96,16 @@ The RPM and source RPM are written to `dist/`.
 ## Release automation
 
 A push to `main` runs `.github/workflows/build-rpm.yml`. One job builds and tests the RPM in `almalinux:10`. Another builds the Windows zip. When both succeed and the commit is still the tip of `main`, they are published together as a GitHub Release.
+
+## Changelog
+
+### 1.1.0
+
+Classic layouts and original high-fidelity art for every game: Windows-style Minesweeper (LED counters, beveled tiles, smiley), Klondike felt and pip cards, a wood-rail Cadet Pinball cabinet with ramps and a mission panel, Entertainment Pack style rodent sprites, painted Oz scenes, and a 1990-style wagon travel screen. Screenshots in this README match this version.
+
+### 1.0.0
+
+First public release of the six games, the AlmaLinux 10 RPM, and the Windows zip.
 
 ## License
 
