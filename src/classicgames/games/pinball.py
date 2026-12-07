@@ -11,6 +11,7 @@ import math
 
 import pygame
 
+from .pinball_art import bumper, flipper, playfield, plunger
 from ..theme import (
     BG,
     BG_CODE,
@@ -30,6 +31,7 @@ from ..theme import (
 
 GRAVITY = 980.0
 BALL_R = 8
+MISSIONS = ("Launch Drill", "Bumper Watch", "Ramp Survey", "CADET Bank", "Rank Review")
 
 
 def _clamp(value, lo, hi):
@@ -115,7 +117,7 @@ class Pinball:
 
     def _build_table(self) -> None:
         # Playfield in its own coordinate space, drawn translated.
-        self.origin = (300, CHROME_H + 8)
+        self.origin = (460, CHROME_H + 8)
         self.tw, self.th = 430, 640
         self.walls = [
             ((18, 16), (18, 600)),
@@ -369,6 +371,7 @@ class Pinball:
                     self.mission += 1
                     self.multi = 2
                     self.multi_time = 20
+                    self.mission_name = MISSIONS[(self.mission - 1) % len(MISSIONS)]
                     self.message = f"Mission {self.mission - 1} logged"
                     for item in self.targets:
                         item["down"] = False
@@ -499,78 +502,86 @@ class Pinball:
     def draw(self, surf) -> None:
         from ..classicui import metal_ball
 
-        surf.fill((18, 18, 28))
+        surf.fill((12, 10, 16))
         ox, oy = self.origin
-        table = pygame.Rect(ox - 18, oy - 10, self.tw + 36, self.th + 24)
-        pygame.draw.rect(surf, (92, 58, 28), table, border_radius=16)
-        pygame.draw.rect(surf, (48, 28, 12), table, 8, border_radius=16)
+        table = pygame.Rect(ox - 22, oy - 14, self.tw + 44, self.th + 28)
+        pygame.draw.rect(surf, (110, 72, 36), table, border_radius=18)
+        pygame.draw.rect(surf, (62, 36, 16), table, 10, border_radius=18)
+        for bolt in (table.topleft, table.topright, table.bottomleft, table.bottomright):
+            pygame.draw.circle(surf, (180, 170, 140), (bolt[0] + 14, bolt[1] + 14), 4)
         play = pygame.Rect(ox, oy, self.tw, self.th)
-        pygame.draw.rect(surf, (10, 24, 72), play, border_radius=12)
-        for i in range(28):
-            sx = 20 + (i * 47) % (self.tw - 30)
-            sy = 30 + (i * 89) % (self.th - 80)
-            pygame.draw.circle(surf, (180, 200, 255), self._to_screen(sx, sy), 1)
+        surf.blit(playfield(self.tw, self.th), play.topleft)
+        pygame.draw.rect(surf, (20, 16, 12), play, 3, border_radius=8)
         for path, color in (
-            (((55, 470), (48, 320), (90, 180), (150, 96)), (210, 180, 80)),
-            (((300, 455), (340, 300), (320, 160), (240, 90)), (180, 190, 210)),
+            (((55, 470), (48, 320), (90, 180), (150, 96)), (214, 176, 72)),
+            (((300, 455), (340, 300), (320, 160), (240, 90)), (170, 186, 210)),
         ):
             pts = [self._to_screen(*point) for point in path]
-            pygame.draw.lines(surf, (40, 40, 50), False, pts, 10)
-            pygame.draw.lines(surf, color, False, pts, 3)
+            pygame.draw.lines(surf, (24, 24, 32), False, pts, 16)
+            pygame.draw.lines(surf, color, False, pts, 6)
+            pygame.draw.lines(surf, (255, 244, 210), False, pts, 1)
         for a, b in self.walls:
-            pygame.draw.line(surf, (230, 200, 140), self._to_screen(*a), self._to_screen(*b), 5)
-            pygame.draw.line(surf, (90, 60, 30), self._to_screen(*a), self._to_screen(*b), 1)
-        colors = ((220, 40, 40), (240, 190, 40), (40, 90, 210))
-        for bumper, color in zip(self.bumpers, colors):
-            center = self._to_screen(bumper["x"], bumper["y"])
-            pygame.draw.circle(surf, (30, 30, 40), center, bumper["r"] + 4)
-            pygame.draw.circle(surf, color, center, bumper["r"])
-            pygame.draw.circle(surf, (255, 255, 255), (center[0] - 6, center[1] - 6), 5)
-            pygame.draw.circle(surf, (20, 20, 20), center, bumper["r"], 2)
+            pygame.draw.line(surf, (40, 28, 16), self._to_screen(*a), self._to_screen(*b), 8)
+            pygame.draw.line(surf, (230, 196, 120), self._to_screen(*a), self._to_screen(*b), 3)
+        colors = ((214, 48, 42), (232, 186, 48), (48, 96, 210))
+        for item, color in zip(self.bumpers, colors):
+            bumper(surf, self._to_screen(item["x"], item["y"]), item["r"], color)
         for target in self.targets:
-            rect = pygame.Rect(0, 0, target["w"], 16 if not target["down"] else 6)
-            rect.topleft = self._to_screen(target["x"], target["y"] + (8 if target["down"] else 0))
-            pygame.draw.rect(surf, (20, 20, 20), rect.inflate(2, 2))
-            pygame.draw.rect(surf, (250, 250, 250) if not target["down"] else (80, 80, 90), rect)
+            rect = pygame.Rect(0, 0, target["w"], 18 if not target["down"] else 6)
+            rect.topleft = self._to_screen(target["x"], target["y"] + (10 if target["down"] else 0))
+            pygame.draw.rect(surf, (24, 28, 36), rect.inflate(4, 4), border_radius=2)
+            pygame.draw.rect(surf, (248, 248, 252) if not target["down"] else (70, 74, 84), rect, border_radius=2)
+            lamp = (80, 220, 120) if not target["down"] else (40, 60, 48)
+            pygame.draw.circle(surf, lamp, (rect.centerx, rect.top - 6), 3)
             if not target["down"]:
-                glyph = font(13, bold=True).render(target["letter"], True, (20, 40, 120))
+                glyph = font(14, bold=True).render(target["letter"], True, (16, 36, 110))
                 surf.blit(glyph, glyph.get_rect(center=rect.center))
-        pygame.draw.polygon(surf, (180, 30, 30), [self._to_screen(80, 520), self._to_screen(130, 500), self._to_screen(100, 575)])
-        pygame.draw.polygon(surf, (180, 30, 30), [self._to_screen(340, 520), self._to_screen(290, 500), self._to_screen(320, 575)])
+        for tri in (
+            ((80, 520), (130, 500), (100, 575)),
+            ((340, 520), (290, 500), (320, 575)),
+        ):
+            pts = [self._to_screen(*p) for p in tri]
+            pygame.draw.polygon(surf, (150, 24, 28), pts)
+            pygame.draw.polygon(surf, (255, 220, 80), pts, 2)
         for pivot, angle in ((self.left_pivot, self.left_angle), (self.right_pivot, self.right_angle)):
             tip = self._flipper_tip(pivot, angle)
-            pygame.draw.line(surf, (20, 20, 20), self._to_screen(*pivot), self._to_screen(*tip), 12)
-            pygame.draw.line(surf, (245, 210, 40), self._to_screen(*pivot), self._to_screen(*tip), 8)
-            pygame.draw.circle(surf, (245, 210, 40), self._to_screen(*pivot), 7)
+            flipper(surf, self._to_screen(*pivot), self._to_screen(*tip))
         if self.state == "play":
             metal_ball(surf, self._to_screen(self.ball["x"], self.ball["y"]), BALL_R + 1)
-        plunger = pygame.Rect(0, 0, 16, 36 + int(self.power * 28))
-        plunger.midtop = self._to_screen(380, 568)
-        pygame.draw.rect(surf, (200, 200, 210), plunger, border_radius=3)
-        pygame.draw.rect(surf, (80, 80, 90), plunger, 1, border_radius=3)
+        plunger(surf, *self._to_screen(380, 590), self.power)
         for x, y, _t, text in self.flash:
             label = font(16, bold=True).render(text, True, (255, 230, 80))
             surf.blit(label, self._to_screen(x, y))
-        panel = pygame.Rect(24, 24, 250, 680)
-        pygame.draw.rect(surf, (36, 24, 16), panel, border_radius=8)
-        pygame.draw.rect(surf, (120, 86, 40), panel, 4, border_radius=8)
-        inner = panel.inflate(-18, -18)
-        pygame.draw.rect(surf, (8, 16, 28), inner)
-        y = inner.y + 12
-        surf.blit(font(22, bold=True).render("CADET PINBALL", True, (255, 214, 80)), (inner.x + 12, y))
-        y += 36
-        surf.blit(font(28, bold=True, mono=True).render(f"{self.score:08d}", True, (255, 48, 48)), (inner.x + 12, y))
-        y += 44
+        self._draw_panel(surf)
+        if self.state == "over":
+            over = font(28, bold=True).render("Game over", True, (255, 214, 80))
+            surf.blit(over, over.get_rect(center=play.center))
+        checks = ["sound"] if self.sound else []
+        checks.append(f"players-{self.players}")
+        self.menu.draw(surf, checked=checks)
+
+    def _draw_panel(self, surf) -> None:
+        panel = pygame.Rect(24, 36, 250, 680)
+        pygame.draw.rect(surf, (92, 58, 28), panel, border_radius=10)
+        pygame.draw.rect(surf, (48, 28, 14), panel, 6, border_radius=10)
+        inner = panel.inflate(-22, -22)
+        pygame.draw.rect(surf, (6, 12, 24), inner)
+        pygame.draw.rect(surf, (120, 150, 170), inner, 1)
+        y = inner.y + 14
+        surf.blit(font(20, bold=True).render("CADET PINBALL", True, (255, 214, 80)), (inner.x + 14, y))
+        y += 34
+        surf.blit(font(28, bold=True, mono=True).render(f"{self.score:08d}", True, (255, 48, 48)), (inner.x + 14, y))
+        y += 46
         for line, color in (
             (f"BALL {max(0, self.balls)}", (220, 220, 230)),
             (self.rank_title().upper(), (255, 214, 80)),
             (f"MISSION {self.mission}", (120, 210, 255)),
             (self.mission_name, (180, 220, 255)),
-            (f"x{self.multi}  bumpers {self.bumper_hits}", (200, 200, 210)),
+            (f"x{self.multi}    bumpers {self.bumper_hits}", (200, 200, 210)),
         ):
-            surf.blit(font(16, bold=True).render(line, True, color), (inner.x + 12, y))
+            surf.blit(font(16, bold=True).render(line, True, color), (inner.x + 14, y))
             y += 24
-        y += 8
+        y += 10
         lights = (
             ("Launch lane", True),
             ("Port ramp", "port" in self.ramps_done),
@@ -578,15 +589,9 @@ class Pinball:
             ("CADET bank", all(item["down"] for item in self.targets)),
         )
         for name, done in lights:
-            mark = "*" if done else "-"
-            color = (140, 220, 140) if done else (140, 150, 170)
-            surf.blit(font(15).render(f"{mark}  {name}", True, color), (inner.x + 12, y))
-            y += 22
-        surf.blit(font(15).render(self.message, True, (200, 210, 220)), (inner.x + 12, inner.bottom - 70))
-        surf.blit(font(14).render("Arrows flip   Space launch", True, (150, 160, 170)), (inner.x + 12, inner.bottom - 40))
-        if self.state == "over":
-            over = font(28, bold=True).render("Game over", True, (255, 214, 80))
-            surf.blit(over, over.get_rect(center=play.center))
-        checks = ["sound"] if self.sound else []
-        checks.append(f"players-{self.players}")
-        self.menu.draw(surf, checked=checks)
+            pygame.draw.circle(surf, (20, 40, 24), (inner.x + 22, y + 8), 7)
+            pygame.draw.circle(surf, (80, 230, 110) if done else (30, 50, 36), (inner.x + 22, y + 8), 5)
+            surf.blit(font(15).render(name, True, (210, 214, 220)), (inner.x + 38, y))
+            y += 26
+        surf.blit(font(15).render(self.message, True, (200, 210, 220)), (inner.x + 14, inner.bottom - 64))
+        surf.blit(font(14).render("Arrows flip   Space launch", True, (150, 160, 170)), (inner.x + 14, inner.bottom - 36))

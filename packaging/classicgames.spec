@@ -80,6 +80,8 @@ install -m 0644 assets/zwiegnet/zwiegnet-mark.svg %{buildroot}%{_datadir}/icons/
 %{_datadir}/icons/hicolor/scalable/apps/classicgames.svg
 
 %changelog
+* Mon Dec 07 2026 Zwiegnet <https://zwiegnet.com> - 1.6.0-ZWIEGNET.1.el10
+- Cadet Pinball cabinet art. The ball stays in the playfield.
 * Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.5.0-ZWIEGNET.1.el10
 - Minesweeper pixel face, flag, and mine, with press-to-reveal tiles.
 * Fri Dec 04 2026 Zwiegnet <https://zwiegnet.com> - 1.4.0-ZWIEGNET.1.el10

@@ -78,13 +78,13 @@ The RPM is built in an AlmaLinux 10 container. It is noarch and depends on `pyth
 ```bash
 sudo dnf install -y epel-release
 sudo crb enable
-sudo dnf install ./classicgames-1.5.0-ZWIEGNET.1.el10.noarch.rpm
+sudo dnf install ./classicgames-1.6.0-ZWIEGNET.1.el10.noarch.rpm
 classicgames
 oz
 man classicgames
 ```
 
-The release tag looks like `classicgames-1.5.0-ZWIEGNET.1.el10`. Later builds of the same version increment the ZWIEGNET number (`ZWIEGNET.2.el10`, and so on). The same release also carries the source RPM and the Windows zip.
+The release tag looks like `classicgames-1.6.0-ZWIEGNET.1.el10`. Later builds of the same version increment the ZWIEGNET number (`ZWIEGNET.2.el10`, and so on). The same release also carries the source RPM and the Windows zip.
 
 Vendor and packager are Zwiegnet. There is no warranty.
 
@@ -108,6 +108,10 @@ A push to `main` runs `.github/workflows/build-rpm.yml`. One job builds and test
 After installation, search the application menu for Minesweeper, Solitaire, Pinball, Space Cadet, Rodent's Revenge, Oz, or Oregon Trail. Each game has its own `.desktop` file and command. Settings are stored per game in `~/.config/classicgames/<game>` on Linux (`$XDG_CONFIG_HOME` when that is set) and in `%APPDATA%\Zwiegnet\ClassicGames\<game>` on Windows.
 
 ## Changelog
+
+### 1.6.0
+
+Cadet Pinball is a painted space table: nebula cloth, a ringed planet, skirted bumpers, metal ramps, a spring plunger, and mission lamps. The ball still cannot leave the cabinet except through the drain. The design is in `docs/pinball/GAME_DESIGN.md`.
 
 ### 1.5.0
 
